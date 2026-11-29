@@ -162,7 +162,8 @@ class BoardFixture:
         self.server = ThreadingHTTPServer((address, 0), Handler)
         self.worker = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.worker.start()
-        url = f"http://{address}:{self.server.server_address[1]}/mcp"
+        board_host = "host.docker.internal" if sys.platform == "win32" else address
+        url = f"http://{board_host}:{self.server.server_address[1]}/mcp"
         self.flags = [["--board-url", url, "--board-key-env", name] for name in names]
 
     def close(self):
@@ -400,6 +401,7 @@ def exercise(folder, harness, ezbx=None):
     activity = None
     built = set()
     needs_cleanup = False
+    other_created = False
     board = None
 
     def cli(*args, expected=0, capture=True):
@@ -431,6 +433,7 @@ def exercise(folder, harness, ezbx=None):
         check(result("create", "--workspace", workspace, "--url", f"http://{address}:{port}",
                      "--api", "openai", "--readonly", reference, *key_args, *create, *first_board)["ok"], "create failed")
         cli("create", "--box", other, "--workspace", test_workspace(folder / "other"), *create, *second_board)
+        other_created = True
         config = folder / "home" / "ezbx.toml"
         config.write_text(config.read_text(encoding="utf-8").replace(
             "[engine]\n", '[engine]\ndefault_model = "fake-model"\n', 1
@@ -598,7 +601,10 @@ fs.writeFileSync('/workspace/created.txt', 'workspace is writable');
         check([json.loads(line) for line in replay.splitlines()] == [destroyed], "destroy left prior history in replay")
         check(not (folder / "home" / "state" / name / "logs" / "gateway-events.json").exists(),
               "destroy left gateway history on disk")
-        check(json.loads(cli("status", "--box", other, "--json"))["data"]["state"] == "stopped", "second box changed")
+        other_state = json.loads(cli("status", "--box", other, "--json"))["data"]["state"]
+        check(other_state == "stopped", f"second box changed: {other_state}")
+        cli("destroy", "--box", other, "--yes", "--remove-config")
+        other_created = False
         print(f"Passed {harness} runtime lifecycle, gateway events, replay, alias routing, and isolation", flush=True)
         if harness == "pi":
             print("Passed engine-free airgap startup with gateway logging disabled", flush=True)
@@ -612,6 +618,12 @@ fs.writeFileSync('/workspace/created.txt', 'workspace is writable');
             if needs_cleanup:
                 result("stop")
                 result("destroy", "--yes", "--remove-config")
+            if other_created:
+                other_state = json.loads(cli("status", "--box", other, "--json"))["data"]["state"]
+                if other_state == "running":
+                    cli("stop", "--box", other)
+                if other_state != "missing":
+                    cli("destroy", "--box", other, "--yes", "--remove-config")
             for tag in sorted(built & image_tags()):
                 run(["docker", "image", "rm", tag])
         finally:

@@ -30,8 +30,9 @@ func (b Board) Check() error {
 
 var boardPathRE = regexp.MustCompile(`^(/[A-Za-z0-9._~-]+)+$`)
 
-// BoardURL accepts one unambiguous MCP endpoint on host loopback or a
-// private IPv4 address. Startup checks which addresses the Docker host uses.
+// BoardURL accepts one unambiguous MCP endpoint on host loopback, the
+// Docker Desktop host alias, or a private IPv4 address. Startup checks which
+// addresses the Docker host uses.
 func BoardURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
 	if err != nil || u.User != nil || u.RawQuery != "" || u.ForceQuery || strings.Contains(raw, "#") ||
@@ -47,6 +48,9 @@ func BoardURL(raw string) (*url.URL, error) {
 	}
 	switch u.Hostname() {
 	case "localhost", "127.0.0.1", "::1":
+		return u, nil
+	}
+	if strings.EqualFold(u.Hostname(), "host.docker.internal") {
 		return u, nil
 	}
 	ip, err := netip.ParseAddr(u.Hostname())

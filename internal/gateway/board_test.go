@@ -201,6 +201,8 @@ func TestBoardUsesLoopbackHTTPAuthority(t *testing.T) {
 		host, dial, authority string
 	}{
 		{"localhost", "host.docker.internal", "localhost"},
+		{"host.docker.internal", "host.docker.internal", "127.0.0.1"},
+		{"HOST.DOCKER.INTERNAL", "host.docker.internal", "127.0.0.1"},
 		{"172.20.1.4", "172.20.1.4", "127.0.0.1"},
 	} {
 		b, err := NewBoard(g, "http://"+net.JoinHostPort(tc.host, actual.Port())+"/mcp", "fixture-board-key")

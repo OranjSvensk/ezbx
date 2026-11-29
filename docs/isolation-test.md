@@ -324,6 +324,8 @@ Check distinct upstream identities across boxes, forged authorization, JSON repl
 
 The Pi runtime fixture passed on Windows Docker Desktop with Engine 29.9.3, two synthetic agent identities, and the keyed board stub. Doctor passed all 31 checks and found exactly `3128`, `8000`, and `8001` on the inside address. The fixture confirmed that the outside-network peer could not connect. Unit tests cover redirects, response limits, and cancellation of an active stream. Native Ubuntu verification runs in the Linux pilot.
 
+The `v0.7.1` Windows regression run configured the stub board through `host.docker.internal`; the stub accepted requests only when the gateway sent a loopback `Host` header. The Pi fixture passed with the fake engine, including doctor, event replay, airgap refusal, and cleanup of both fixture boxes.
+
 ## Limits of this result
 
 - On the test machine, public DNS servers didn't answer even from the outside network, so the "public DNS blocked" checks prove less than they appear to. The checks against Docker Desktop's own DNS server, which did answer from the outside, are the meaningful ones.

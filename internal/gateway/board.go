@@ -50,9 +50,14 @@ func NewBoard(g *Gateway, rawURL, token string) (*Board, error) {
 		return nil, errors.New("the board route needs a token")
 	}
 	host := target.Hostname()
-	switch host {
+	lowerHost := strings.ToLower(host)
+	useHostAlias := false
+	switch lowerHost {
 	case "127.0.0.1", "localhost", "::1":
 		host = "host.docker.internal"
+	case "host.docker.internal":
+		host = "host.docker.internal"
+		useHostAlias = true
 	}
 	port := target.Port()
 	if port == "" {
@@ -64,7 +69,7 @@ func NewBoard(g *Gateway, rawURL, token string) (*Board, error) {
 	// Connect to the configured host address. The MCP handler sees a loopback
 	// authority so its Host check also works when native Linux dials a bridge.
 	authority := target.Host
-	if host != "host.docker.internal" {
+	if useHostAlias || host != "host.docker.internal" {
 		authority = net.JoinHostPort("127.0.0.1", port)
 	}
 	b := &Board{g: g, target: target, token: token, addr: net.JoinHostPort(host, port), authority: authority}

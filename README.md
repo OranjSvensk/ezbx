@@ -9,7 +9,7 @@
 
 ezbx is a one-command setup for running AI coding and agent tools inside a sandboxed container, while the model itself keeps running on your own machine.
 
-> **Status: early release (`v0.7.0`).** All seven harnesses (Pi, OpenCode, oh-my-pi, Codex CLI, Claude Code, Hermes Agent and OpenClaw) are verified end to end on Windows 11 with Docker Desktop and a local model server. The native Linux pilot verifies text completions for all seven on Ubuntu 24.04 and 26.04 `amd64` with local Docker Engine and a fake model server. Other programs can drive ezbx through a JSON contract and follow box activity with live events and recent replay. Boxed agents can use an optional route to a local MCP board. See the [runtime contract](docs/runtime-contract.md) and [isolation results](docs/isolation-test.md).
+> **Status: early release (`v0.7.1`).** All seven harnesses (Pi, OpenCode, oh-my-pi, Codex CLI, Claude Code, Hermes Agent and OpenClaw) are verified end to end on Windows 11 with Docker Desktop and a local model server. The native Linux pilot verifies text completions for all seven on Ubuntu 24.04 and 26.04 `amd64` with local Docker Engine and a fake model server. Other programs can drive ezbx through a JSON contract and follow box activity with live events and recent replay. Boxed agents can use an optional route to a local MCP board. See the [runtime contract](docs/runtime-contract.md) and [isolation results](docs/isolation-test.md).
 
 ```text
 # Scoop (Windows):
@@ -17,7 +17,7 @@ scoop bucket add ezbx https://github.com/OranjSvensk/scoop-bucket
 scoop install ezbx
 
 # Or install with Go 1.27+ (or download a binary from Releases):
-go install github.com/OranjSvensk/ezbx/cmd/ezbx@v0.7.0
+go install github.com/OranjSvensk/ezbx/cmd/ezbx@v0.7.1
 ezbx --version
 ezbx init                 # asks the questions, shows the plan, builds and starts the box
 ezbx shell pi             # opens Pi in the box (or opencode, omp, codex, claude, hermes, openclaw)
@@ -62,13 +62,12 @@ New here? Read the step-by-step guide in [docs/getting-started.md](docs/getting-
 
 Before `1.0.0`, the focus is the ezbx runtime, platform support, and reliability for the seven established harnesses. New built-in harnesses and support for registering custom harnesses are planned for after `1.0.0`.
 
-- **v1.0.0** is the target for the macOS pilot. The board route shipped first to support local project coordination.
+- **v1.0.0** is the target for the macOS pilot.
 - Cloud API keys through the gateway, kept out of the box like local keys.
-- Winget (the package is waiting for review).
 
 ## Releases
 
-`v0.1.0`/`v0.1.1` (setup, the gateway and network switch, snapshots, the harnesses), `v0.2.0` (`allow` mode, more model servers, `reset` with backup), `v0.3.0`/`v0.3.1` (read-only folders with secret masking, model servers by API kind, starter profiles), `v0.4.0` (several boxes, `airgap`, the runtime contract), `v0.5.0` (runtime events, replay, and harness selection of the `default` alias), `v0.5.1` (engine-free airgap startup), `v0.6.0` (native Linux pilot), `v0.6.1` (first-run recovery, gateway events, and OpenCode in the Ubuntu pilot), `v0.6.2` (box recovery, reliable gateway event reads on Windows, and all seven harnesses in the Ubuntu pilot), and `v0.7.0` (an opt-in per-box MCP board route and gateway activity events for board calls). The milestones are in [docs/design.md](docs/design.md), section 12. See [Releases](https://github.com/OranjSvensk/ezbx/releases) for notes and downloads.
+`v0.1.0`/`v0.1.1` (setup, the gateway and network switch, snapshots, the harnesses), `v0.2.0` (`allow` mode, more model servers, `reset` with backup), `v0.3.0`/`v0.3.1` (read-only folders with secret masking, model servers by API kind, starter profiles), `v0.4.0` (several boxes, `airgap`, the runtime contract), `v0.5.0` (runtime events, replay, and harness selection of the `default` alias), `v0.5.1` (engine-free airgap startup), `v0.6.0` (native Linux pilot), `v0.6.1` (first-run recovery, gateway events, and OpenCode in the Ubuntu pilot), `v0.6.2` (box recovery, reliable gateway event reads on Windows, and all seven harnesses in the Ubuntu pilot), `v0.7.0` (an opt-in per-box MCP board route and gateway activity events for board calls), and `v0.7.1` (Docker Desktop host-alias support for the board route). The milestones are in [docs/design.md](docs/design.md), section 12. See [Releases](https://github.com/OranjSvensk/ezbx/releases) for notes and downloads.
 
 ## Safety note
 

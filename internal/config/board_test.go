@@ -5,6 +5,7 @@ import "testing"
 func TestBoardURL(t *testing.T) {
 	for _, raw := range []string{
 		"http://127.0.0.1:18081/mcp", "https://localhost/mcp", "http://172.17.0.1:18081/services/mcp",
+		"http://host.docker.internal:18081/mcp", "http://HOST.DOCKER.INTERNAL:18081/mcp",
 	} {
 		if _, err := BoardURL(raw); err != nil {
 			t.Errorf("refused %q: %v", raw, err)

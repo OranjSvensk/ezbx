@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/OranjSvensk/ezbx/internal/box"
 	"github.com/OranjSvensk/ezbx/internal/config"
@@ -17,6 +18,9 @@ func checkBoardHost(ctx context.Context, docker box.Docker, gatewayUser, raw str
 	if gatewayUser == "" {
 		switch u.Hostname() {
 		case "localhost", "127.0.0.1", "::1":
+			return nil
+		}
+		if strings.EqualFold(u.Hostname(), "host.docker.internal") {
 			return nil
 		}
 		return fmt.Errorf("on Docker Desktop, set board.url to the host loopback listener")

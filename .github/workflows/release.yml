@@ -92,10 +92,10 @@ jobs:
           cat <<EOF > "${notes_file}"
           Early release ${tag}.
 
-          - **Board route:** A box can opt in to one local MCP endpoint through its gateway. The gateway keeps the per-box credential out of the box and enforces airgap. See the [runtime contract](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/runtime-contract.md#optional-board-route).
+          - **Board route:** A box can opt in to one local MCP endpoint through its gateway. The gateway keeps the per-box credential out of the box and enforces airgap. Docker Desktop endpoints may use `host.docker.internal`; ezbx sends a loopback HTTP `Host` header and keeps the configured hostname for HTTPS verification. See the [runtime contract](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/runtime-contract.md#optional-board-route).
           - **Runtime diagnostics:** Contract version 1 adds the \`board-route\` capability, board status and doctor checks, and \`gateway.board_request\` events.
-          - **Verification:** The Pi board-route fixture passed on Windows Docker Desktop and on Ubuntu 24.04 and 26.04 amd64. All seven harnesses passed both Ubuntu pilot jobs through the fake model server. The Linux amd64 release archive passed the Pi acceptance test before publication.
-          - **Roadmap:** The board route comes first to support local project coordination. The macOS pilot is planned for v1.0.0.
+          - **Verification:** Regression tests cover case-insensitive Docker Desktop host-alias handling. The Pi board-route fixture checks the host alias on Windows Docker Desktop and the Docker bridge address on Ubuntu 24.04 and 26.04 amd64, using a fake model server and a stub board. The Linux amd64 release archive runs the Pi acceptance test before publication.
+          - **Roadmap:** The macOS pilot is planned for v1.0.0.
           - **Getting started:** Download an archive below (verify against \`checksums.txt\`) or install with \`go install github.com/OranjSvensk/ezbx/cmd/ezbx@${tag}\`, then see [docs/getting-started.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/getting-started.md).
 
           EOF
