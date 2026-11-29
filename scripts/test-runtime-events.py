@@ -136,7 +136,8 @@ class BoardFixture:
                 values = self.headers.get_all("Authorization") or []
                 agent = identities.get(values[0]) if len(values) == 1 else None
                 calls.put((self.command, self.path, agent))
-                if agent is None or self.path != "/mcp":
+                authority = f"127.0.0.1:{self.server.server_address[1]}"
+                if agent is None or self.path != "/mcp" or self.headers.get("Host") != authority:
                     self.send_error(403)
                     return
                 if self.command == "POST":

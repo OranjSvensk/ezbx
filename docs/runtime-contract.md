@@ -153,7 +153,7 @@ url = "http://127.0.0.1:18081/mcp"
 key_env = "BOARD_WORKER_TOKEN"
 ```
 
-The URL names the exact MCP endpoint. On Docker Desktop, configure host loopback and bind the MCP server there. On the native Linux pilot, specify the host address of Docker's default bridge and bind the service or a narrow forwarder to that address. Scope the firewall to the intended Docker path. HTTPS uses the gateway's system trust bundle and verifies the configured host.
+The URL names the exact MCP endpoint. On Docker Desktop, configure host loopback and bind the MCP server there. On the native Linux pilot, specify the host address of Docker's default bridge and bind the service or a narrow forwarder to that address. Scope the firewall to the intended Docker path. The gateway sends a loopback HTTP `Host` header using the endpoint’s port, including when the network connection uses the Linux bridge address. HTTPS uses the gateway’s system trust bundle and verifies the configured URL host.
 
 The caller supplies a distinct token for each box when starting it. The boxed client calls `http://gateway:8001/mcp` without needing the token. The gateway adds it as a bearer credential. Use `stop` and `start` to apply URL or token changes. An empty, unavailable, or invalid token causes startup to fail.
 

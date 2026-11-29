@@ -80,7 +80,7 @@ jobs:
           tar -xzf "dist/ezbx-${GITHUB_REF_NAME}-linux-amd64.tar.gz" -C "${unpacked}"
           cd "${unpacked}"
           ./ezbx version --json | jq -e --arg version "${GITHUB_REF_NAME#v}" \
-            '.ok and .version == $version and .contractVersion == 1 and .platform == "linux/amd64"'
+            '.ok and .version == $version and .contractVersion == 1 and .platform == "linux/amd64" and (.features | index("board-route") != null)'
           python3 "${GITHUB_WORKSPACE}/scripts/test-runtime-events.py" --ezbx ./ezbx --harness pi
       - name: Publish GitHub release
         env:
@@ -92,10 +92,10 @@ jobs:
           cat <<EOF > "${notes_file}"
           Early release ${tag}.
 
-          - **Recovery:** The doctor diagnoses a stopped or missing box container and gives commands to recreate it while preserving the workspace, agent home, and snapshots.
-          - **Gateway activity:** Fixed intermittent file-sharing errors in the Windows event reader. The Pi fixture tests reconnect, deduplication, and recovery after a replay gap.
-          - **Windows:** Pi and OpenCode passed the fake-engine acceptance runs on Docker Desktop.
-          - **Native Linux pilot:** All seven harnesses returned text completions through the gateway on Ubuntu 24.04 and 26.04 amd64 with local Docker Engine and a keyed fake model server. The published Linux amd64 archive also passed the Pi acceptance test before publication. See the [pilot setup and scope](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/getting-started.md#native-linux-pilot).
+          - **Board route:** A box can opt in to one local MCP endpoint through its gateway. The gateway keeps the per-box credential out of the box and enforces airgap. See the [runtime contract](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/runtime-contract.md#optional-board-route).
+          - **Runtime diagnostics:** Contract version 1 adds the \`board-route\` capability, board status and doctor checks, and \`gateway.board_request\` events.
+          - **Verification:** The Pi board-route fixture passed on Windows Docker Desktop and on Ubuntu 24.04 and 26.04 amd64. All seven harnesses passed both Ubuntu pilot jobs through the fake model server. The Linux amd64 release archive passed the Pi acceptance test before publication.
+          - **Roadmap:** The board route comes first to support local project coordination. The macOS pilot is planned for v1.0.0.
           - **Getting started:** Download an archive below (verify against \`checksums.txt\`) or install with \`go install github.com/OranjSvensk/ezbx/cmd/ezbx@${tag}\`, then see [docs/getting-started.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/getting-started.md).
 
           EOF

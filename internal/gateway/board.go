@@ -34,6 +34,7 @@ type Board struct {
 	target        *url.URL
 	token         string
 	addr          string
+	authority     string
 	transport     *http.Transport
 	mu            sync.Mutex
 	calls         int
@@ -60,7 +61,13 @@ func NewBoard(g *Gateway, rawURL, token string) (*Board, error) {
 			port = "443"
 		}
 	}
-	b := &Board{g: g, target: target, token: token, addr: net.JoinHostPort(host, port)}
+	// Connect to the configured host address. The MCP handler sees a loopback
+	// authority so its Host check also works when native Linux dials a bridge.
+	authority := target.Host
+	if host != "host.docker.internal" {
+		authority = net.JoinHostPort("127.0.0.1", port)
+	}
+	b := &Board{g: g, target: target, token: token, addr: net.JoinHostPort(host, port), authority: authority}
 	b.transport = &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{Timeout: boardDialTimeout}).DialContext(ctx, "tcp", b.addr)
@@ -226,6 +233,7 @@ func (b *Board) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusBadGateway, "upstream_failed", "Could not prepare the board request.")
 		return
 	}
+	up.Host = b.authority
 	copyBoardHeaders(up.Header, r.Header, false)
 	up.Header.Set("Authorization", "Bearer "+b.token)
 	resp, err := b.transport.RoundTrip(up)

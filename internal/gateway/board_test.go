@@ -182,6 +182,45 @@ func TestBoardStreamStopsInAirgap(t *testing.T) {
 	}
 }
 
+func TestBoardUsesLoopbackHTTPAuthority(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = io.WriteString(w, r.Host)
+	}))
+	defer upstream.Close()
+	actual, err := url.Parse(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := New(Config{Airgap: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.setAirgap(false)
+	for _, tc := range []struct {
+		host, dial, authority string
+	}{
+		{"localhost", "host.docker.internal", "localhost"},
+		{"172.20.1.4", "172.20.1.4", "127.0.0.1"},
+	} {
+		b, err := NewBoard(g, "http://"+net.JoinHostPort(tc.host, actual.Port())+"/mcp", "fixture-board-key")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := net.JoinHostPort(tc.dial, actual.Port()); b.addr != want {
+			t.Errorf("%s dial target = %q, want %q", tc.host, b.addr, want)
+		}
+		b.addr = actual.Host
+		req := httptest.NewRequest(http.MethodGet, "/mcp", nil)
+		req.Host = "gateway:8001"
+		rec := httptest.NewRecorder()
+		b.ServeHTTP(rec, req)
+		if want := net.JoinHostPort(tc.authority, actual.Port()); rec.Code != 200 || rec.Body.String() != want {
+			t.Errorf("%s returned HTTP %d with authority %q, want %q", tc.host, rec.Code, rec.Body.String(), want)
+		}
+	}
+}
+
 func TestBoardListenAddress(t *testing.T) {
 	addrs := []net.Addr{&net.IPNet{IP: net.ParseIP("172.20.1.4").To4(), Mask: net.CIDRMask(24, 32)}}
 	if addr, err := BoardListenAddr("172.20.1.0/24", addrs); err != nil || addr != "172.20.1.4:8001" {
