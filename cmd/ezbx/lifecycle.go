@@ -41,6 +41,7 @@ func (l *listFlag) Set(v string) error {
 type createOptions struct {
 	box, workspace, network, memory, profile string
 	url, api, keyEnv                         string
+	boardURL, boardKeyEnv                    string
 	allow, readonly, harnesses, tools        listFlag
 	toolsSet                                 bool
 }
@@ -84,7 +85,16 @@ func createAnswers(f setup.Facts, c createOptions) (setup.Result, error) {
 		}
 	}
 	p := &setup.Prompter{In: bufio.NewReader(strings.NewReader("")), Out: io.Discard, Auto: true}
-	return setup.Gather(f, o, p)
+	var board *config.Board
+	if c.boardURL != "" || c.boardKeyEnv != "" {
+		board = &config.Board{URL: c.boardURL, KeyEnv: c.boardKeyEnv}
+		if err := board.Check(); err != nil {
+			return setup.Result{}, usageError("board: " + err.Error())
+		}
+	}
+	res, err := setup.Gather(f, o, p)
+	res.Answers.Board = board
+	return res, err
 }
 
 // runCreate adds a box to ezbx.toml (making the file if needed) without
@@ -113,6 +123,8 @@ func runCreate(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&c.url, "url", "", "the model server's address (only for a new ezbx.toml)")
 	fs.StringVar(&c.api, "api", "", "the server's API kind (only for a new ezbx.toml)")
 	fs.StringVar(&c.keyEnv, "key-env", "", "NAME of the variable with the server's key (only for a new ezbx.toml)")
+	fs.StringVar(&c.boardURL, "board-url", "", "fixed host MCP endpoint for this box")
+	fs.StringVar(&c.boardKeyEnv, "board-key-env", "", "NAME of the variable with the board token for this box")
 	words, rest, err := parseInterleaved(fs, args)
 	if err != nil {
 		return 2
@@ -124,7 +136,7 @@ func runCreate(args []string, stdout, stderr io.Writer) int {
 		return report(stderr, err)
 	}
 	if len(words) > 0 || len(rest) > 0 {
-		return fail(usageError("Usage: ezbx create --box NAME --workspace FOLDER [--network MODE] [--allow HOST]... [--readonly FOLDER]... [--harness LIST] [--tools LIST] [--profile NAME] [--memory 8g] [--json]"))
+		return fail(usageError("Usage: ezbx create --box NAME --workspace FOLDER [--network MODE] [--allow HOST]... [--readonly FOLDER]... [--harness LIST] [--tools LIST] [--profile NAME] [--memory 8g] [--board-url URL --board-key-env NAME] [--json]"))
 	}
 	dirs, err := paths.Default()
 	if err != nil {
@@ -163,10 +175,14 @@ func runCreate(args []string, stdout, stderr io.Writer) int {
 	a := res.Answers
 	recordEvent(target{dirs: dirs, name: a.Box}, "box.created", map[string]any{"networkMode": a.Network}, 0, stderr)
 	if *asJSON {
-		return writeResult(stdout, a.Box, map[string]any{
+		data := map[string]any{
 			"configFile": cfgFile, "workspace": a.Workspace, "network": a.Network, "allow": nonNil(a.Allow),
 			"harnesses": a.Harnesses, "tools": nonNil(a.Tools), "readonly": readOnlyPaths(a.ReadOnly),
-		}, nil)
+		}
+		if a.Board != nil {
+			data["boardRoute"] = configuredBoardState(a.Board)
+		}
+		return writeResult(stdout, a.Box, data, nil)
 	}
 	fmt.Fprintf(stdout, "Added box %q to %s (workspace %s, network %s, harnesses %s).\n", a.Box, cfgFile, a.Workspace, a.Network, strings.Join(a.Harnesses, ","))
 	fmt.Fprintf(stdout, "Next: ezbx build --box %s, then ezbx start --box %s\n", a.Box, a.Box)

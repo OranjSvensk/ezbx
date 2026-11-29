@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/OranjSvensk/ezbx/internal/config"
 	"github.com/OranjSvensk/ezbx/internal/detect"
 	"github.com/OranjSvensk/ezbx/internal/images"
 )
@@ -23,8 +24,9 @@ type Docker func(ctx context.Context, args ...string) ([]byte, error)
 type HostConfig struct {
 	Box        string // box name; containers are ezbx-<box>-gateway and so on
 	Docker     Docker
-	SkipEngine bool                                                    // the box is configured to start in airgap
-	LinuxHost  bool                                                    // give host-side permissions guidance on Linux
+	SkipEngine bool // the box is configured to start in airgap
+	LinuxHost  bool // give host-side permissions guidance on Linux
+	BoardURL   string
 	EngineURL  string                                                  // configured address, if any
 	Detect     func(ctx context.Context, extra []string) detect.Result // finds engines on this computer, also checking the extra addresses
 	LocalAddrs func() []string                                         // this computer's own non-loopback addresses
@@ -275,6 +277,8 @@ func Run(ctx context.Context, cfg HostConfig) Report {
 			ip := net.ParseIP(b.HostIP)
 			if adminPort != "" && strings.HasPrefix(port, adminPort+"/") {
 				exposed = append(exposed, port+" (the admin API, which is never published)")
+			} else if strings.HasPrefix(port, config.BoardPort+"/") {
+				exposed = append(exposed, port+" (the board route, which is never published)")
 			} else if ip == nil || !ip.IsLoopback() {
 				where := b.HostIP
 				if ip == nil || ip.IsUnspecified() {
@@ -293,9 +297,11 @@ func Run(ctx context.Context, cfg HostConfig) Report {
 
 	// Through the admin API, the same way the CLI controls the gateway.
 	status := struct {
-		Engine   string `json:"engine"`
-		Upstream string `json:"upstream"`
-		Network  *struct {
+		BoardPath string `json:"board_path"`
+		BoardBind string `json:"board_bind"`
+		Engine    string `json:"engine"`
+		Upstream  string `json:"upstream"`
+		Network   *struct {
 			Mode string `json:"mode"`
 		} `json:"network"`
 	}{}
@@ -336,6 +342,11 @@ func Run(ctx context.Context, cfg HostConfig) Report {
 			s, detail, fix := upstreamMatches(status.Upstream, engines, refused)
 			r.add(gg, "forwards to the running engine", s, detail, fix)
 		}
+	}
+
+	boardURL := args["--board-url"]
+	if cfg.BoardURL != "" || boardURL != "" || status.BoardPath != "" {
+		checkBoard(ctx, &r, cfg, gw, box, args, insideNet, gwName, boardURL, status.BoardPath, status.BoardBind, mode, start)
 	}
 
 	// The box container, if there is one yet.
@@ -387,6 +398,27 @@ func Run(ctx context.Context, cfg HostConfig) Report {
 	if p := args["--proxy"]; p != "" {
 		ic.Proxy = "gateway:" + portOf(p, "3128")
 		ic.OpenPorts = append(ic.OpenPorts, atoi(portOf(p, "3128")))
+	}
+	if target, err := config.BoardURL(cfg.BoardURL); err == nil {
+		ic.OpenPorts = append(ic.OpenPorts, atoi(config.BoardPort))
+		if mode == "airgap" {
+			ic.BoardPath = target.Path
+		}
+	}
+	if target, err := config.BoardURL(boardURL); err == nil {
+		port := target.Port()
+		if port == "" {
+			port = "80"
+			if target.Scheme == "https" {
+				port = "443"
+			}
+		}
+		for _, host := range []string{target.Hostname(), "host.docker.internal", "192.168.65.254"} {
+			ic.Deny = append(ic.Deny, net.JoinHostPort(host, port))
+		}
+		if o := gw.NetworkSettings.Networks[outsideNet]; o.IPAddress != "" {
+			ic.Deny = append(ic.Deny, net.JoinHostPort(o.IPAddress, config.BoardPort))
+		}
 	}
 	upPort := "80"
 	if u, err := url.Parse(status.Upstream); err == nil && u.Port() != "" {

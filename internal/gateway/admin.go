@@ -22,6 +22,7 @@ const (
 // call also needs the token. See docs/gateway.md, sections 2 and 9.
 type Admin struct {
 	g       *Gateway
+	board   *Board
 	p       *Proxy // nil when the proxy is not running
 	token   []byte
 	started time.Time
@@ -35,6 +36,8 @@ func NewAdmin(g *Gateway, p *Proxy, token string) (*Admin, error) {
 	}
 	return &Admin{g: g, p: p, token: []byte(token), started: time.Now()}, nil
 }
+
+func (a *Admin) SetBoard(board *Board) { a.board = board }
 
 // Upstream returns the engine address and id the gateway forwards to.
 func (g *Gateway) Upstream() (string, string) {
@@ -62,6 +65,8 @@ func (a *Admin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/admin/status":
 		a.only(rec, r, http.MethodGet, a.status)
+	case "/admin/board-probe":
+		a.only(rec, r, http.MethodGet, a.boardProbe)
 	case "/admin/ready":
 		a.only(rec, r, http.MethodGet, a.g.ready)
 	case "/admin/engine":
@@ -108,6 +113,8 @@ type Status struct {
 	DefaultModel string        `json:"default_model,omitempty"`
 	Network      *NetworkState `json:"network,omitempty"` // nil when the proxy is not running
 	Proxy        *ProxyStats   `json:"proxy,omitempty"`
+	BoardPath    string        `json:"board_path,omitempty"`
+	BoardBind    string        `json:"board_bind,omitempty"`
 	UptimeS      int64         `json:"uptime_s"`
 }
 
@@ -125,7 +132,22 @@ func (a *Admin) status(w http.ResponseWriter, _ *http.Request) {
 		st := a.p.Stats()
 		s.Network, s.Proxy = &NetworkState{Mode: mode, Allow: allow}, &st
 	}
+	if a.board != nil {
+		s.BoardPath, s.BoardBind = a.board.Path(), a.board.ListenAddress
+	}
 	writeJSON(w, http.StatusOK, s)
+}
+
+func (a *Admin) boardProbe(w http.ResponseWriter, r *http.Request) {
+	if a.board == nil {
+		writeError(w, http.StatusNotFound, "board_disabled", "The board route is disabled.")
+		return
+	}
+	if err := a.board.Probe(r.Context()); err != nil {
+		writeError(w, http.StatusBadGateway, "board_unreachable", "The gateway could not connect to the configured board.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"reachable": true})
 }
 
 func (a *Admin) setEngine(w http.ResponseWriter, r *http.Request) {

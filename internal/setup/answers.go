@@ -26,7 +26,8 @@ type Answers struct {
 	Network   string
 	Allow     []string
 	Harnesses []string
-	Tools     []string          // tool ids and "pack:" names; nil when not set
+	Tools     []string // tool ids and "pack:" names; nil when not set
+	Board     *config.Board
 	ReadOnly  []config.ReadOnly // read-only folders, as in ezbx.toml
 	Snapshots config.Snapshots  // kept as it is; init doesn't ask about it
 	Engine    config.Engine     // api, url, key_env, host
@@ -64,6 +65,7 @@ func FromConfigBox(c *config.Config, name string) (a Answers, found bool) {
 	}
 	a.Workspace, a.Memory, a.CPUs, a.PIDs = b.Workspace, b.Memory, b.CPUs, b.PIDs
 	a.Network, a.Allow, a.Harnesses = b.Network, slices.Clone(b.Allow), slices.Clone(b.Harnesses)
+	a.Board = b.Board
 	a.Tools, a.ReadOnly, a.Snapshots = slices.Clone(b.Tools), cloneReadOnly(b.ReadOnly), cloneSnapshots(b.Snapshots)
 	if a.PIDs == config.DefaultPIDs {
 		a.PIDs = 0 // the default, so not written
@@ -75,7 +77,7 @@ func FromConfigBox(c *config.Config, name string) (a Answers, found bool) {
 func (a Answers) box() config.Box {
 	return config.Box{
 		Workspace: a.Workspace, Memory: a.Memory, CPUs: a.CPUs, PIDs: a.PIDs, Network: a.Network,
-		Allow: a.Allow, Harnesses: a.Harnesses, Tools: a.Tools, ReadOnly: a.ReadOnly, Snapshots: a.Snapshots,
+		Allow: a.Allow, Harnesses: a.Harnesses, Tools: a.Tools, Board: a.Board, ReadOnly: a.ReadOnly, Snapshots: a.Snapshots,
 	}
 }
 
@@ -194,6 +196,11 @@ func boxText(name string, x config.Box) string {
 	w("harnesses = %s\n", list(x.Harnesses))
 	if x.Tools != nil {
 		w("tools     = %s   # tool packs (pack:NAME) and single tools; after a change, ezbx build\n", list(x.Tools))
+	}
+	if x.Board != nil {
+		w("\n[box.%s.board]\n", name)
+		w("url = %s\n", quote(x.Board.URL))
+		w("key_env = %s\n", quote(x.Board.KeyEnv))
 	}
 	b.WriteString(readOnlyText(name, x.ReadOnly))
 	if s := x.Snapshots; s.Skip != nil || s.MaxFile != "" || s.Keep > 0 {

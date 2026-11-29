@@ -54,6 +54,9 @@ func runDoctorChecks(args []string, stdout, stderr io.Writer, skipEngine bool) i
 		LinuxHost:  runtime.GOOS == "linux",
 		LocalAddrs: localAddrs,
 	}
+	if b := t.box(); b != nil && b.Board != nil {
+		cfg.BoardURL = b.Board.URL
+	}
 	if t.cfg != nil {
 		cfg.EngineURL = t.cfg.Engine.URL
 	}

@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/netip"
@@ -60,6 +61,9 @@ func runGateway(args []string, stdout, stderr io.Writer) int {
 	engine := fs.String("engine", "", "engine id shown in replies (set automatically when detected)")
 	defaultModel := fs.String("default-model", "", `the model requests for the model "default" get (none: "default" goes to the engine as it is)`)
 	upstreamHost := fs.String("upstream-host", "", "Host header sent to the engine; empty means localhost:PORT for Docker Desktop's host alias, else the upstream address")
+	boardURL := fs.String("board-url", "", "fixed host MCP endpoint")
+	boardSubnet := fs.String("board-subnet", "", "isolated IPv4 subnet to bind the board listener on")
+	boardKey := fs.String("board-key-file", "", "private file holding the board bearer token")
 	keyEnv := fs.String("key-env", "", "NAME of an environment variable holding the engine's key")
 	keyFile := fs.String("key-file", "", "file holding the engine's key (what ezbx up uses); read at start")
 	logFile := fs.String("log", "-", "where to write the JSON log; - means standard output")
@@ -76,6 +80,11 @@ func runGateway(args []string, stdout, stderr io.Writer) int {
 	}
 	if *eventBox != "" && (!config.BoxName(*eventBox) || *logFile == "-") {
 		fmt.Fprintln(stderr, "--event-box needs a valid box name and a --log file")
+		return 2
+	}
+	boardOn := *boardURL != "" || *boardSubnet != "" || *boardKey != ""
+	if boardOn && (*boardURL == "" || *boardSubnet == "" || *boardKey == "" || *proxyAddr == "" || *adminAddr == "") {
+		fmt.Fprintln(stderr, "The board route needs --board-url, --board-subnet, --board-key-file, --proxy and --admin.")
 		return 2
 	}
 	allow, err := withAllowFile(allow, *allowFile)
@@ -160,6 +169,33 @@ func runGateway(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	var board *gateway.Board
+	if boardOn {
+		token, err := box.ReadKeyFile(*boardKey)
+		if err == nil {
+			token, err = box.CleanBoardKey(token)
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, "The board key file is missing, unreadable or invalid.")
+			return 2
+		}
+		board, err = gateway.NewBoard(gw, *boardURL, token)
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		addrs, err := net.InterfaceAddrs()
+		if err != nil {
+			fmt.Fprintln(stderr, "cannot find the inside address for the board route:", err)
+			return 1
+		}
+		board.ListenAddress, err = gateway.BoardListenAddr(*boardSubnet, addrs)
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+	}
+
 	var admin *gateway.Admin
 	if *adminAddr != "" {
 		if err := loopbackOnly(*adminAddr); err != nil {
@@ -176,6 +212,10 @@ func runGateway(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, err)
 			return 2
 		}
+	}
+
+	if admin != nil {
+		admin.SetBoard(board)
 	}
 
 	// Listen on every address first, so a port that is taken fails at once.
@@ -208,6 +248,16 @@ func runGateway(args []string, stdout, stderr io.Writer) int {
 	}
 	if proxy != nil {
 		if err := add("proxy", *proxyAddr, proxy, &http.Server{ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}); err != nil {
+			closeAll()
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+	}
+	if board != nil {
+		if err := add("board route", board.ListenAddress, board, &http.Server{
+			ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 40 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 32 << 10,
+			ErrorLog: log.New(io.Discard, "", 0),
+		}); err != nil {
 			closeAll()
 			fmt.Fprintln(stderr, err)
 			return 1
@@ -253,6 +303,9 @@ func runGateway(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		code = 1
 	}
+	if board != nil {
+		_, _ = proxy.SetNetwork(gateway.ModeAirgap, nil)
+	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	for _, s := range servers {
@@ -292,7 +345,7 @@ func runAdmin(args []string, stdout, stderr io.Writer) int {
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintln(stderr, "Say which call: status, ready, engine, network or allow.")
+		fmt.Fprintln(stderr, "Say which call: status, ready, board-probe, engine, network or allow.")
 		return 2
 	}
 
@@ -303,6 +356,8 @@ func runAdmin(args []string, stdout, stderr io.Writer) int {
 		method, path = http.MethodGet, "/admin/status"
 	case "ready":
 		method, path = http.MethodGet, "/admin/ready"
+	case "board-probe":
+		method, path = http.MethodGet, "/admin/board-probe"
 	case "engine":
 		if len(rest) < 2 || len(rest) > 4 {
 			fmt.Fprintln(stderr, "Usage: engine UPSTREAM [ID [DEFAULT_MODEL]]")
@@ -329,7 +384,7 @@ func runAdmin(args []string, stdout, stderr io.Writer) int {
 		}
 		method, path, body = http.MethodPost, "/admin/network/allow", map[string]string{"domain": rest[1]}
 	default:
-		fmt.Fprintf(stderr, "Unknown call %q. Use status, ready, engine, network or allow.\n", rest[0])
+		fmt.Fprintf(stderr, "Unknown call %q. Use status, ready, board-probe, engine, network or allow.\n", rest[0])
 		return 2
 	}
 

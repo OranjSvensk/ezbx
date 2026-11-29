@@ -48,7 +48,8 @@ Usage:
             [--network airgap|off|allow|on] [--memory 8g]
   ezbx create --box NAME --workspace FOLDER [--network MODE] [--allow HOST]...
               [--readonly FOLDER]... [--harness LIST] [--tools LIST]
-              [--profile NAME] [--memory 8g] [--config FILE] [--json]
+              [--profile NAME] [--memory 8g] [--board-url URL --board-key-env NAME]
+              [--config FILE] [--json]
   ezbx build [--box NAME] [--config FILE] [--prune [--yes]]
   ezbx up [--box NAME] [--config FILE] [--no-doctor]
   ezbx down [--box NAME] [--config FILE]
@@ -70,6 +71,7 @@ Usage:
                      [--key-env NAME | --key-file FILE] [--log FILE]
                      [--proxy ADDRESS] [--network airgap|off|allow|on] [--allow HOST]...
                      [--allow-file FILE]
+                     [--board-url URL --board-key-file FILE --board-subnet CIDR]
                      [--admin 127.0.0.1:PORT --admin-token-file FILE]
   ezbx gateway admin [--addr 127.0.0.1:PORT] [--token-file FILE] CALL
   ezbx gateway health [--addr 127.0.0.1:PORT]

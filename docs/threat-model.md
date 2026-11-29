@@ -14,7 +14,8 @@ The short version: ezbx assumes the agent may misbehave, through a bad model, a 
 | Secrets on your PC (SSH keys, cloud logins, `.env` files, browser profiles) | The host, never mounted. In read-only folders, masked by name. |
 | The engine's key | `engine-key` in the box's state folder while the box is up; mounted read-only into the gateway only. |
 | The admin token | `admin-token` in the state folder; mounted read-only into the gateway only. |
-| Your network: LAN, the host's own services, cloud metadata | Reachable only through the gateway, which refuses local addresses in every mode. |
+| The optional board token | `board-key` in the box’s state folder while the box is up. Mounted read-only into the gateway only. |
+| Your network: LAN, host services, cloud metadata | Direct access is blocked. The internet proxy refuses local addresses. Explicitly configured host routes go through dedicated gateway listeners. |
 | Your undo history | Snapshots in the state folder, never mounted into the box. |
 | Your PC's resources | Memory, CPU and process limits on the box. |
 
@@ -46,6 +47,12 @@ Trusted: you, your inference engine, Docker Desktop and its VM, Windows, and oth
 - **Control:** the gateway forwards to one fixed engine address, `/v1/...` paths only, GET, HEAD and POST only, with path checks (no `.`, `..`, `//`, backslashes or control characters), no protocol upgrades, size and time limits. The engine's key is added by the gateway and never enters the box. The gateway's log records requests without their content.
 - **Proven by:** gateway tests, [isolation-test.md](isolation-test.md) ("With a real engine", "The engine key file").
 - **`ezbx exec`:** runs as the agent, like `ezbx shell`, and refuses `--env` variables that would change the proxy, `HOME`, `PATH` or `USER`, or that look like secrets, so a program driving ezbx can't hand the box a key by mistake. Proven by `TestCheckExecEnv`.
+
+### Box to an opt-in MCP board
+
+- **Control.** The gateway binds the route to the box's inside network and sends requests to one configured host endpoint. It limits methods, path, body size, and open calls. It strips client-supplied authorization and adds the per-box credential. Airgap refuses every board request and cancels active streams.
+- **Service responsibility.** The service derives identity from the token and owns scopes, claim ownership, atomic claims and leases, idempotency, input validation, audit history, and application rate limits. Human approvals and worktrees belong to the caller.
+- **Residual risk.** The host MCP handler processes agent-controlled data. A prompt-injected agent can use its own permissions to claim work, post false updates, or place workspace data and hostile instructions where other agents can read them. Keep privileged operations and browser UI outside the agent endpoint. Each process in a box can exercise that box's board permissions.
 
 ### Box to gateway administration
 

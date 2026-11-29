@@ -64,7 +64,8 @@ type Status struct {
 		Failed  int64 `json:"failed"`
 		Open    int64 `json:"open"`
 	} `json:"proxy"`
-	UptimeS int64 `json:"uptime_s"`
+	UptimeS   int64  `json:"uptime_s"`
+	BoardPath string `json:"board_path"`
 }
 
 // GatewayStatus reads the running gateway's state.

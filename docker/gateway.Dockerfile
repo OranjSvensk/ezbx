@@ -4,7 +4,7 @@
 # build it by hand from the repository root (for development):
 #   docker build -f docker/gateway.Dockerfile -t ezbx-gateway:dev .
 #
-# The final image is "scratch": no shell, no package manager, no other files.
+# The final image is "scratch": only the binary and a CA bundle for HTTPS.
 # Run it with a read-only root filesystem and every capability dropped.
 
 # Go, pinned by digest so a rebuild compiles with the same toolchain. The
@@ -29,6 +29,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -buildid=" -o /o
 
 FROM scratch
 COPY --from=build /out/ezbx /ezbx
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 USER 65532:65532
 # 8000 is the model route and 3128 the egress proxy. The admin API listens
 # only on the container's own loopback and is never published.

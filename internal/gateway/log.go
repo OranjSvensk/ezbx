@@ -86,6 +86,15 @@ func (l *logger) recordActivity(e entry) {
 			RequestID: e.ID, Endpoint: endpoint, Status: e.Status, Duration: e.Ms,
 			TokensIn: e.TokensIn, TokensOut: e.TokensOut, End: e.End, Closed: e.Closed, Reason: e.Reason,
 		})
+	case e.Route == "board":
+		l.event("gateway.board_request", struct {
+			RequestID string `json:"requestId"`
+			Method    string `json:"method"`
+			Status    int    `json:"status"`
+			Duration  int64  `json:"durationMs"`
+			Reason    string `json:"reason,omitempty"`
+			Doctor    bool   `json:"doctor,omitempty"`
+		}{e.ID, e.Method, e.Status, e.Ms, e.Reason, e.Doctor})
 	case e.Route == "proxy" && e.Blocked:
 		host, err := normalizeHost(hostOnly(e.Host))
 		if err != nil {

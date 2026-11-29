@@ -62,7 +62,8 @@ New here? Read the step-by-step guide in [docs/getting-started.md](docs/getting-
 
 Before `1.0.0`, the focus is the ezbx runtime, platform support, and reliability for the seven established harnesses. New built-in harnesses and support for registering custom harnesses are planned for after `1.0.0`.
 
-- **v0.7.0** is planned to expand testing to macOS.
+- **v0.7.0** adds an opt-in board route so boxed agents can coordinate work through a local MCP service while keeping the internet proxy closed.
+- **v1.0.0** is the target for the macOS pilot. The board route comes first because it is needed for local project coordination.
 - Cloud API keys through the gateway, kept out of the box like local keys.
 - Winget (the package is waiting for review).
 

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/OranjSvensk/ezbx/internal/box"
+	"github.com/OranjSvensk/ezbx/internal/config"
 )
 
 // contractVersion goes up with any breaking change to the flags, JSON fields
@@ -32,7 +33,7 @@ const (
 
 // features are the contract features this ezbx has. A caller checks for the
 // ones it needs (ezbx version --json).
-var features = []string{"events-jsonl", "gateway-events-jsonl", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"}
+var features = []string{"board-route", "events-jsonl", "gateway-events-jsonl", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"}
 
 // envelope is the one object a --json command prints.
 type envelope struct {
@@ -125,16 +126,17 @@ func runVersion(args []string, stdout, stderr io.Writer) int {
 
 // boxState is what ezbx status reports.
 type boxState struct {
-	State          string   `json:"state"` // missing, stopped, running or unhealthy
-	Workspace      string   `json:"workspace,omitempty"`
-	NetworkMode    string   `json:"networkMode,omitempty"` // the running gateway's, else ezbx.toml's
-	ConfigMode     string   `json:"configNetworkMode,omitempty"`
-	Allow          []string `json:"allow"`
-	GatewayHealthy bool     `json:"gatewayHealthy"`
-	ImageTag       string   `json:"imageTag,omitempty"`     // the running box's image, else the one ezbx.toml needs
-	ImageCurrent   *bool    `json:"imageCurrent,omitempty"` // the running box's image is the one ezbx.toml needs
-	EzbxVersion    string   `json:"ezbxVersion"`
-	Problems       []string `json:"problems,omitempty"` // why it is unhealthy
+	State          string      `json:"state"` // missing, stopped, running or unhealthy
+	Workspace      string      `json:"workspace,omitempty"`
+	NetworkMode    string      `json:"networkMode,omitempty"` // the running gateway's, else ezbx.toml's
+	ConfigMode     string      `json:"configNetworkMode,omitempty"`
+	Allow          []string    `json:"allow"`
+	GatewayHealthy bool        `json:"gatewayHealthy"`
+	ImageTag       string      `json:"imageTag,omitempty"`     // the running box's image, else the one ezbx.toml needs
+	ImageCurrent   *bool       `json:"imageCurrent,omitempty"` // the running box's image is the one ezbx.toml needs
+	EzbxVersion    string      `json:"ezbxVersion"`
+	Problems       []string    `json:"problems,omitempty"`
+	BoardRoute     *boardState `json:"boardRoute,omitempty"` // why it is unhealthy
 }
 
 // statusOf works out a box's state from Docker and ezbx.toml. It only reads.
@@ -142,6 +144,7 @@ func statusOf(ctx context.Context, r *box.Runner, t target) (boxState, error) {
 	s := boxState{EzbxVersion: plainVersion(), Allow: []string{}}
 	b := t.box()
 	if b != nil {
+		s.BoardRoute = configuredBoardState(b.Board)
 		s.ConfigMode, s.NetworkMode = b.Network, b.Network
 		s.Allow = append(s.Allow, b.Allow...)
 		if ws, err := workspaceOf(b); err == nil {
@@ -173,6 +176,9 @@ func statusOf(ctx context.Context, r *box.Runner, t target) (boxState, error) {
 		s.State = "stopped"
 		return s, nil
 	}
+	if s.BoardRoute != nil {
+		s.BoardRoute.State = "unavailable"
+	}
 	if bx.Exists {
 		s.ImageTag = bx.Image
 		if img, ok := want["box"]; ok {
@@ -194,6 +200,16 @@ func statusOf(ctx context.Context, r *box.Runner, t target) (boxState, error) {
 			s.Problems = append(s.Problems, "the gateway's admin API didn't answer: "+err.Error())
 		} else {
 			s.NetworkMode, s.Allow = st.Network.Mode, append([]string{}, st.Network.Allow...)
+			if st.BoardPath != "" {
+				state := "active"
+				switch {
+				case !s.GatewayHealthy:
+					state = "unavailable"
+				case s.NetworkMode == "airgap":
+					state = "blocked_airgap"
+				}
+				s.BoardRoute = &boardState{Configured: b != nil && b.Board != nil, State: state, Endpoint: config.BoardEndpoint(st.BoardPath)}
+			}
 		}
 	}
 	s.State = "running"
@@ -260,6 +276,9 @@ func printStatus(w io.Writer, t target, s boxState) {
 			mode += " (ezbx.toml says " + s.ConfigMode + ")"
 		}
 		fmt.Fprintln(w, "  network   ", mode)
+	}
+	if s.BoardRoute != nil {
+		fmt.Fprintln(w, "  board     ", s.BoardRoute.State, s.BoardRoute.Endpoint)
 	}
 	if s.ImageTag != "" {
 		img := s.ImageTag

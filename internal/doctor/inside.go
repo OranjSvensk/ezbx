@@ -15,12 +15,15 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/OranjSvensk/ezbx/internal/config"
 )
 
 // InsideConfig says what the inside checks expect. They run in a throwaway
 // container attached only to the box's inside network, with the same
 // restrictions as the box.
 type InsideConfig struct {
+	BoardPath string   // exact endpoint to probe only when airgap should refuse it
 	Gateway   string   // host:port of the model route, e.g. gateway:8000
 	Proxy     string   // host:port of the egress proxy; empty if none
 	Mode      string   // network mode the gateway reports: airgap, off, allow or on
@@ -160,6 +163,25 @@ func RunInside(ctx context.Context, cfg InsideConfig) Report {
 	} else {
 		r.add(g, "gateway ports", Fail, "open: "+joinInts(open)+"; expected: "+joinInts(want),
 			"The gateway listens on a port the box shouldn't reach. The admin API must listen on 127.0.0.1 inside the gateway container.")
+	}
+
+	if cfg.BoardPath != "" {
+		// The probe is confined to the gateway even if the response is wrong.
+		boardClient := *client
+		boardClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		resp, err := boardClient.Get("http://" + net.JoinHostPort(host, config.BoardPort) + cfg.BoardPath)
+		if err == nil {
+			var result struct{ Error struct{ Code string } }
+			_ = json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&result)
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusForbidden && result.Error.Code == "network_airgap" {
+				r.add(g, "board closed in airgap", Pass, "", "")
+			} else {
+				r.add(g, "board closed in airgap", Fail, "the board route did not refuse with network_airgap", "Rebuild and recreate the gateway, then check its network mode.")
+			}
+		} else {
+			r.add(g, "board closed in airgap", Fail, "the configured board listener did not answer", "Rebuild and recreate the gateway, then check its board settings.")
+		}
 	}
 
 	// The inside network's bridge address, if it has one, belongs to the

@@ -19,6 +19,7 @@ The gateway runs as its own container, as an unprivileged user, with all capabil
 |---|---|---|
 | **Model** (`:8000`) | the box | OpenAI-compatible API, forwarded to the selected engine. |
 | **Proxy** (`:3128`) | the box | HTTP forward proxy for internet access, governed by the network mode. |
+| **Board** (`:8001`, optional) | the configured box | One fixed host MCP endpoint with a per-box bearer credential. |
 | **Admin** (`127.0.0.1:PORT` inside the gateway container) | the host, through `docker exec` | Control and status for the CLI. |
 
 The box shares a network with the gateway container, so it can reach any port the gateway listens on there, whatever is published to the host. Publishing the admin port to the host loopback would therefore not keep the box out.
@@ -70,6 +71,14 @@ Every reply that comes from the engine carries:
 Any `X-Ezbx-*` header the engine sends itself is removed first, so only the gateway can set them. Errors the gateway writes itself (400, 405, 413, 502, 503, 504) don't carry these headers.
 
 These let `ezbx doctor` prove which engine answered (open question 4 in `design.md`).
+
+### Optional board route
+
+A box with a `[box.NAME.board]` section gets an MCP listener on its inside gateway address at port `8001`. Docker publishes no board port. The box calls `http://gateway:8001/mcp` for a configured upstream ending in `/mcp`. The route accepts POST, GET and DELETE on that one exact path. It rejects queries, redirects, upgrades, and requests carrying an Origin header. It forwards the MCP transport headers, including session and resume headers where applicable. The internet proxy keeps its current private-address and port rules.
+
+The gateway reads a per-box bearer token from a private, read-only file. It drops incoming authorization, forwarding, and cookie headers and constructs the upstream authorization header itself. Keep the MCP handler separate from browser UI and privileged operations. See [the runtime contract](runtime-contract.md) for configuration and host addresses.
+
+The listener has a 32 KiB request header limit, a 1 MiB POST body limit, a 4 MiB ordinary reply limit, and up to eight concurrent requests, including up to two active SSE streams. It allows 10 seconds for request headers, 30 seconds for uploads, 5 seconds to dial, and 60 seconds each for upstream response headers and ordinary response bodies. SSE is flushed as it arrives and expires after five idle minutes. Entering `airgap` cancels active calls and refuses new ones, while leaving the listener socket available for a clear refusal. Board events contain only a method, result, duration, and request ID, with a reason when available.
 
 ## 4. Switching servers
 

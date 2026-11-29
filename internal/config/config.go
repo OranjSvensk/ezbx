@@ -42,6 +42,7 @@ type Box struct {
 	Allow     []string   `toml:"allow"`     // extra hosts for allow mode
 	Harnesses []string   `toml:"harnesses"`
 	Tools     []string   `toml:"tools"` // tool ids and "pack:" names; nil when the key is left out
+	Board     *Board     `toml:"board"`
 	ReadOnly  []ReadOnly `toml:"readonly"`
 	Snapshots Snapshots  `toml:"snapshots"`
 }
@@ -278,6 +279,11 @@ func (b *Box) check(name string) error {
 	}
 	if !NetworkMode(b.Network) {
 		return fmt.Errorf("%snetwork %q: use airgap, off, allow or on", p, b.Network)
+	}
+	if b.Board != nil {
+		if err := b.Board.Check(); err != nil {
+			return fmt.Errorf("%sboard.%w", p, err)
+		}
 	}
 	for _, h := range b.Allow {
 		if !HostName(h) {

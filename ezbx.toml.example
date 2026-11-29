@@ -24,6 +24,11 @@ tools     = ["pack:coding"]       # built into the box: packs (pack:coding, pack
                                   # pack:media) and single tools, such as "ffmpeg".
                                   # After a change: ezbx build, ezbx down, ezbx up
 
+## Optional per-box MCP endpoint. Leave the table out to disable it.
+# [box.main.board]
+# url = "http://127.0.0.1:18081/mcp"
+# key_env = "BOARD_WORKER_TOKEN"  # name of a host variable holding this box’s token
+
 # Snapshots of the workspace, taken before every ezbx shell (undo with
 # ezbx rewind). All optional; these are the defaults.
 # [box.main.snapshots]

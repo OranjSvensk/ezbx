@@ -1,6 +1,6 @@
 # Runtime contract for external callers
 
-> **Status:** v0.4.0 shipped phase 1 with lifecycle commands, status, several boxes and four network modes. v0.5.0 adds `events --jsonl` (section 2). v0.5.1 adds engine-free startup for airgap boxes.
+> **Status:** v0.4.0 shipped phase 1 with lifecycle commands, status, several boxes and four network modes. v0.5.0 added `events --jsonl`, and v0.5.1 added engine-free startup for airgap boxes. v0.7.0 adds the optional board route.
 
 This document defines the stable CLI and JSON contract between `ezbx` (the sandbox runtime) and external desktop or orchestration programs that drive it. `ezbx` owns container isolation, gateway routing, network enforcement, and snapshots; the caller owns Git worktrees, per-agent branch governance, prompt assembly, and human approvals.
 
@@ -34,11 +34,11 @@ Every command takes `--box NAME`. With one box in `ezbx.toml` it may be left out
 
 ### Command details
 
-- **`ezbx create --box NAME --workspace FOLDER [--network MODE] [--allow HOST]... [--readonly FOLDER]... [--harness LIST] [--tools LIST] [--profile NAME] [--memory 8g] [--json]`**
+- **`ezbx create --box NAME --workspace FOLDER [--network MODE] [--allow HOST]... [--readonly FOLDER]... [--harness LIST] [--tools LIST] [--profile NAME] [--memory 8g] [--board-url URL --board-key-env NAME] [--json]`**
   - Writes a `[box.NAME]` section (the file's old content is kept as `ezbx.toml.previous`) and makes the workspace folder. Defaults come from the `offline` starter profile unless `--profile` names another.
   - Refuses a box name that exists already (`box_exists`), a workspace that is, holds or sits inside another box's workspace, and the folders `ezbx init` refuses (drive roots, the home folder, system folders, `ezbx`'s own folders). Read-only folders get the default secret masks.
   - `[engine]` (the model server) is shared by every box. `--url`, `--api` and `--key-env` are taken only when `ezbx.toml` doesn't exist yet; otherwise change the server with `ezbx init` or `ezbx engine use`.
-  - `data`: `configFile`, `workspace`, `network`, `allow`, `harnesses`, `tools`, `readonly`.
+  - `data` includes `configFile`, `workspace`, `network`, `allow`, `harnesses`, `tools`, and `readonly`. When configured, it also includes `boardRoute`.
 - **`ezbx start --box NAME [--doctor] [--json]`**
   - Refuses images that aren't built from the current inputs (`image_mismatch`) and a box that is already up (`box_already_running`). Waits until the gateway's health check passes. `data` is the box's state, as `status` reports it.
   - A box configured with `network = "airgap"` can start with no `[engine].url`. Both `start` and `up` skip model-server discovery and harness model configuration for this startup, including when they run the doctor. Boxes configured for `off`, `allow` or `on` still require a reachable model server at startup.
@@ -127,14 +127,15 @@ From the repository root on Windows with Go, Python, and Docker Desktop, run `py
 
 ### Gateway activity
 
-Starting with `v0.6.1`, use `ezbx events --jsonl --gateway --box NAME` to watch model request outcomes and blocked proxy hosts. Check for `gateway-events-jsonl` in `ezbx version --json` and rebuild and recreate older boxes to enable the producer. The existing `events --jsonl` stream continues to carry lifecycle, exec, network-mode, and snapshot events.
+Starting with `v0.6.1`, use `ezbx events --jsonl --gateway --box NAME` to watch model request outcomes and blocked proxy hosts. With the `board-route` feature, the same stream reports board request outcomes. Check for `gateway-events-jsonl` in `ezbx version --json` and rebuild and recreate older boxes to enable the producer. The existing `events --jsonl` stream continues to carry lifecycle, exec, network-mode, and snapshot events.
 
 | Event | Data |
 |---|---|
 | `gateway.request` | `requestId`, `endpoint`, `status`, `durationMs`, and when present `tokensIn`, `tokensOut`, `end`, `closed`, or `reason`. The endpoint is a known model API path or `other`. Status may be 499 if the client disconnected. |
+| `gateway.board_request` | `requestId`, `method` (`GET`, `POST`, `DELETE` or `other`), `status`, `durationMs`, and optionally `reason`. Streaming requests are recorded on completion. |
 | `gateway.blocked_host` | `requestId`, `host`, `status`, `reason`, and `doctor: true` when the probe marker was present. Hostnames and IP addresses are normalized. Ports and IPv6 scope identifiers are omitted. DNS and connection failures are outside this event type. |
 
-- The gateway records summary events when requests finish, including refused model requests. The event data excludes prompts, replies, keys, model names, arbitrary request paths and query strings.
+- The gateway records summary events when requests finish, including refused model and board requests. The event data excludes prompts, replies, keys, model names, arbitrary request paths and query strings.
 - `--since` replays up to 256 retained gateway records per box, then follows new ones. This retention is independent of the 1,024 lifecycle records. Each stream has its own reconnect timestamp. Reuse the last timestamp from that stream and deduplicate by event ID. A retention gap is reported on stderr with exit status 1.
 - After a retention gap, refresh the current box state with `ezbx status --json --box NAME`. Reconnect without `--since` to follow new gateway events if you have no retained timestamp to resume from.
 - Stopping the box preserves the gateway history. Destroy removes it and leaves a receipt on the lifecycle stream. A reader that has seen a gateway journal exits with a gap error if the journal is removed or replaced by a new one.
@@ -142,17 +143,33 @@ Starting with `v0.6.1`, use `ezbx events --jsonl --gateway --box NAME` to watch 
 
 ---
 
+### Optional board route
+
+Check for the `board-route` feature before using the new flags. Set both `--board-url URL` and `--board-key-env NAME` at create, or add the following table to the box:
+
+```toml
+[box.worker.board]
+url = "http://127.0.0.1:18081/mcp"
+key_env = "BOARD_WORKER_TOKEN"
+```
+
+The URL names the exact MCP endpoint. On Docker Desktop, configure host loopback and bind the MCP server there. On the native Linux pilot, specify the host address of Docker's default bridge and bind the service or a narrow forwarder to that address. Scope the firewall to the intended Docker path. HTTPS uses the gateway's system trust bundle and verifies the configured host.
+
+The caller supplies a distinct token for each box when starting it. The boxed client calls `http://gateway:8001/mcp` without needing the token. The gateway adds it as a bearer credential. Use `stop` and `start` to apply URL or token changes. An empty, unavailable, or invalid token causes startup to fail.
+
+The optional `data.boardRoute` object in `create`, `start`, `status`, and `stop` has `configured`, `state`, and `endpoint` when the listener is attached. An absent object means disabled. State is `stopped`, `active`, `blocked_airgap`, or `unavailable`. An active route can accept calls. Use doctor for upstream transport reachability and the service for application authentication.
+
 ## 3. Four network modes
 
-| Mode | Outbound internet | Model route (host model server via the gateway) | Intended use |
-|---|---|---|---|
-| `airgap` | Blocked | Blocked | Offline tests, builds, linters and reviewed scripts |
-| `off` | Blocked | Allowed | Local AI coding with no internet at all (the default) |
-| `allow` | Approved hosts only | Allowed | Package registries or other hosts on an explicit allowlist |
-| `on` | The public internet through the proxy | Allowed | Research or setup sessions a human approved |
+| Mode | Outbound internet | Model route | Board route when configured | Intended use |
+|---|---|---|---|---|
+| `airgap` | Blocked | Blocked | Blocked | Offline tests, builds, linters and reviewed scripts |
+| `off` | Blocked | Allowed | Allowed | Local AI coding with no internet at all (the default) |
+| `allow` | Approved hosts only | Allowed | Allowed | Package registries or other hosts on an explicit allowlist |
+| `on` | The public internet through the proxy | Allowed | Allowed | Research or setup sessions a human approved |
 
-- The same four words are used in `ezbx.toml`, `ezbx create --network`, `ezbx init --network` and `ezbx net`. A config written before 0.4 keeps its meaning: `off` has always been "the model only".
-- In `airgap` the gateway refuses every model request with 403 (`network_airgap`) and its proxy refuses everything. Switching a running box to `airgap` ends model requests in flight, streams included, and cancels them at the engine. The box still reaches the gateway's two ports, which refuse it.
+- The same four words are used in `ezbx.toml`, `ezbx create --network`, `ezbx init --network` and `ezbx net`. Existing configs keep their behavior. `off` allows the model and any explicitly configured board route, with internet egress blocked.
+- In `airgap` the gateway refuses every model request with 403 (`network_airgap`) and its proxy refuses everything. Switching a running box to `airgap` ends model requests in flight, streams included, and cancels them at the engine. The board route also refuses all requests and cancels open streams. Gateway sockets can still answer with a refusal.
 - A box started in `airgap` has no model server attached. If you change its network mode while it runs, model requests return 503 (`engine_unconfigured`) until you attach an unkeyed server with `ezbx engine use` or restart using an engine and a model-enabled mode in `ezbx.toml`. A box started in a model-enabled mode keeps its engine when switched into and out of `airgap`.
 - **No silent escalation:** `ezbx net` changes the mode only when asked, and the next `start` goes back to the mode in `ezbx.toml`.
 
@@ -169,9 +186,9 @@ ezbx version --json
 ```json
 {
   "ok": true,
-  "version": "0.6.2",
+  "version": "0.7.0",
   "contractVersion": 1,
-  "features": ["events-jsonl", "gateway-events-jsonl", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"],
+  "features": ["board-route", "events-jsonl", "gateway-events-jsonl", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"],
   "platform": "windows/amd64"
 }
 ```

@@ -54,13 +54,20 @@ func CleanKey(s string) (string, error) {
 // user. It writes a temporary file in the same folder and moves it into
 // place, so the file is never seen half written.
 func WriteKeyFile(file, key string) error {
+	if err := writeKeyFile(file, key, nil, os.Rename); err != nil {
+		return fmt.Errorf("writing the engine key: %w", err)
+	}
+	return nil
+}
+
+func writeKeyFile(file, key string, protect func(string) error, publish func(string, string) error) error {
 	key, err := CleanKey(key)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(file), ".engine-key-*")
+	tmp, err := os.CreateTemp(filepath.Dir(file), ".gateway-key-*")
 	if err != nil {
-		return fmt.Errorf("writing the engine key: %w", err)
+		return err
 	}
 	done := false
 	defer func() {
@@ -70,17 +77,21 @@ func WriteKeyFile(file, key string) error {
 		}
 	}()
 	if err := tmp.Chmod(0o600); err != nil {
-		return fmt.Errorf("writing the engine key: %w", err)
+		return err
+	}
+	if protect != nil {
+		if err := protect(tmp.Name()); err != nil {
+			return err
+		}
 	}
 	if _, err := tmp.WriteString(key); err != nil {
-		return fmt.Errorf("writing the engine key: %w", err)
+		return err
 	}
 	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("writing the engine key: %w", err)
+		return err
 	}
-	if err := os.Rename(tmp.Name(), file); err != nil {
-		os.Remove(tmp.Name())
-		return fmt.Errorf("writing the engine key: %w", err)
+	if err := publish(tmp.Name(), file); err != nil {
+		return err
 	}
 	done = true
 	return nil

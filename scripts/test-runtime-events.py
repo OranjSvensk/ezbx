@@ -118,6 +118,126 @@ class EventStream:
         self.process.stderr.close()
 
 
+class BoardFixture:
+    def __init__(self, address, env):
+        names = ["EZBX_RUNTIME_BOARD_A", "EZBX_RUNTIME_BOARD_B"]
+        self.requests = queue.Queue()
+        identities = {}
+        for index, name in enumerate(names):
+            env[name] = uuid4().hex
+            identities["Bearer " + env[name]] = index
+        calls = self.requests
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def handle_mcp(self):
+                values = self.headers.get_all("Authorization") or []
+                agent = identities.get(values[0]) if len(values) == 1 else None
+                calls.put((self.command, self.path, agent))
+                if agent is None or self.path != "/mcp":
+                    self.send_error(403)
+                    return
+                if self.command == "POST":
+                    self.rfile.read(int(self.headers["Content-Length"]))
+                    body = json.dumps({"agent": agent}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Mcp-Session-Id", "fixture-session")
+                elif self.command == "GET":
+                    body = b"data: fixture\n\n"
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                else:
+                    body = b""
+                    self.send_response(204)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            do_GET = do_POST = do_DELETE = handle_mcp
+
+        self.server = ThreadingHTTPServer((address, 0), Handler)
+        self.worker = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.worker.start()
+        url = f"http://{address}:{self.server.server_address[1]}/mcp"
+        self.flags = [["--board-url", url, "--board-key-env", name] for name in names]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.worker.join(timeout=5)
+
+
+def exercise_board(cli, board, name, other, image, stream, activity):
+    endpoint = "http://gateway:8001/mcp"
+    probe = """
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const [url, identity] = process.argv.slice(1);
+const headers = {authorization: 'Bearer fixture-forged', 'content-type': 'application/json'};
+(async () => {
+  assert(!fs.existsSync('/run/ezbx/board-key'));
+  const post = await fetch(url, {method: 'POST', headers, body: '{"fixture":"board-body-marker"}'});
+  assert.equal(post.status, 200);
+  assert.equal((await post.json()).agent, Number(identity));
+  assert.equal(post.headers.get('mcp-session-id'), 'fixture-session');
+  const get = await fetch(url, {headers: {'mcp-session-id': 'fixture-session'}});
+  assert.equal(get.status, 200);
+  assert.equal(await get.text(), 'data: fixture\\n\\n');
+  assert.equal((await fetch(url, {method: 'DELETE'})).status, 204);
+  assert.equal((await fetch(url + '/other')).status, 404);
+  assert.equal((await fetch(url, {method: 'HEAD'})).status, 405);
+})().catch(e => { console.error(e); process.exitCode = 1; });
+"""
+    def read_result(box, *args):
+        output = json.loads(cli("exec", "--box", box, "--json", "--", "node", "-e", *args))
+        check(output["data"]["exitCode"] == 0, output["data"]["stderr"])
+
+    try:
+        second = json.loads(cli("start", "--box", other, "--json"))["data"]
+        check(second["boardRoute"]["endpoint"] == endpoint, "second board endpoint missing")
+        for index, box in enumerate((name, other)):
+            read_result(box, probe, endpoint, str(index))
+            for method in ("POST", "GET", "DELETE"):
+                check(board.requests.get(timeout=5) == (method, "/mcp", index), "unexpected board request identity")
+        stream.expect("exec.started", name)
+        stream.expect("exec.exited", name)
+        request = activity.expect("gateway.board_request", name,
+                                  lambda data: data["method"] == "POST" and data["status"] == 200)
+        check(set(request["data"]) == {"requestId", "method", "status", "durationMs"}, "board event leaked metadata")
+
+        # A peer on the gateway's outside network must not inherit the box identity.
+        outside_net = f"ezbx-{name}-outside"
+        gateway = f"ezbx-{name}-gateway"
+        details = json.loads(run(["docker", "container", "inspect", gateway]))[0]
+        outside_ip = details["NetworkSettings"]["Networks"][outside_net]["IPAddress"]
+        run(["docker", "run", "--rm", "--pull=never", "--network", outside_net, "--entrypoint", "node", image,
+             "-e", """
+fetch('http://' + process.argv[1] + ':8001/mcp', {signal: AbortSignal.timeout(2000)})
+  .then(() => { process.exitCode = 1; }, () => {});
+""", outside_ip])
+
+        cli("net", "airgap", "--box", name)
+        stream.expect("net.changed", name)
+        state = json.loads(cli("status", "--box", name, "--json"))["data"]
+        check(state["boardRoute"]["state"] == "blocked_airgap", "airgap did not block the board route")
+        read_result(name, """
+(async () => {
+  const reply = await fetch(process.argv[1]);
+  if (reply.status !== 403 || (await reply.json()).error.code !== 'network_airgap') process.exitCode = 1;
+})().catch(() => { process.exitCode = 1; });
+""", endpoint)
+        stream.expect("exec.started", name)
+        stream.expect("exec.exited", name)
+        check(board.requests.empty(), "a refused or airgap board request reached the host")
+        cli("net", "off", "--box", name)
+        stream.expect("net.changed", name)
+    finally:
+        cli("stop", "--box", other)
+
+
 def exercise_gateway_consumer(ezbx, env, name, result, stream, activity, request, blocked):
     command = [ezbx, "events", "--jsonl", "--gateway", "--box", name, "--since"]
     seen = {request["id"]}
@@ -279,6 +399,7 @@ def exercise(folder, harness, ezbx=None):
     activity = None
     built = set()
     needs_cleanup = False
+    board = None
 
     def cli(*args, expected=0, capture=True):
         return run([ezbx, *args], env, expected, capture)
@@ -296,6 +417,8 @@ def exercise(folder, harness, ezbx=None):
                 time.sleep(0.1)
         else:
             raise RuntimeError("fake engine didn't listen")
+        if harness == "pi":
+            board = BoardFixture(address, env)
         since = datetime.now(timezone.utc).isoformat()
         create = ["--tools", "none", "--harness", harness, "--network", "off", "--memory", "2g"]
         reference = folder / "reference"
@@ -303,9 +426,10 @@ def exercise(folder, harness, ezbx=None):
         (reference / "visible.txt").write_text("reference\n", encoding="utf-8")
         (reference / ".env").write_text("example placeholder\n", encoding="utf-8")
         workspace = test_workspace(folder / "work")
+        first_board, second_board = board.flags if board is not None else ([], [])
         check(result("create", "--workspace", workspace, "--url", f"http://{address}:{port}",
-                     "--api", "openai", "--readonly", reference, *key_args, *create)["ok"], "create failed")
-        cli("create", "--box", other, "--workspace", folder / "other", *create)
+                     "--api", "openai", "--readonly", reference, *key_args, *create, *first_board)["ok"], "create failed")
+        cli("create", "--box", other, "--workspace", test_workspace(folder / "other"), *create, *second_board)
         config = folder / "home" / "ezbx.toml"
         config.write_text(config.read_text(encoding="utf-8").replace(
             "[engine]\n", '[engine]\ndefault_model = "fake-model"\n', 1
@@ -443,7 +567,12 @@ fs.writeFileSync('/workspace/created.txt', 'workspace is writable');
         check(set(snap) == {"snapshotId", "kind"} and snap["kind"] == "manual", "incorrect snapshot metadata")
         if harness == "pi":
             exercise_airgap_start(cli, folder, f"{name}-offline", address)
+        if board is not None:
+            check(started["data"]["boardRoute"]["state"] == "active", "start did not report the board listener")
+            exercise_board(cli, board, name, other, started["data"]["imageTag"], stream, activity)
         check(result("stop")["data"]["state"] == "stopped", "box didn't stop")
+        if board is not None:
+            check(not (folder / "home" / "state" / name / "board-key").exists(), "stop left the staged board key")
         stream.expect("box.stopped", name)
 
         replay = EventStream([ezbx, "events", "--jsonl", "--box", name, "--since", created["ts"]], env)
@@ -485,6 +614,8 @@ fs.writeFileSync('/workspace/created.txt', 'workspace is writable');
             for tag in sorted(built & image_tags()):
                 run(["docker", "image", "rm", tag])
         finally:
+            if board is not None:
+                board.close()
             engine.terminate()
             engine.wait(timeout=10)
 

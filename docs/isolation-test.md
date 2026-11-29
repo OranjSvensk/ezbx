@@ -1,6 +1,6 @@
 # Isolation test
 
-The central safety claim of ezbx is that the box can reach the gateway's model and proxy ports and nothing else. This page records how that is tested and what the results were.
+The box reaches only its gateway’s configured listener ports. This page records the isolation checks and live results.
 
 ## Setup
 
@@ -315,6 +315,14 @@ The [v0.6.1 pilot run](https://github.com/OranjSvensk/ezbx/actions/runs/45892591
 The [v0.6.2 pilot run](https://github.com/OranjSvensk/ezbx/actions/runs/45967108613) passed all fourteen jobs, one per harness on Ubuntu 24.04 and 26.04 `amd64`. Each harness returned the fake engine's text reply on its expected gateway API route. The Pi jobs also tested recovery from a stopped airgap box and consumer reconnect, deduplication, and recovery after a gateway replay gap.
 
 The jobs used temporary workspaces writable by the container agent. See [native Linux setup](getting-started.md#native-linux-pilot) for the verified setup and its limits.
+
+## Board route acceptance
+
+Use the keyed fake engine and a separate local stub MCP board with synthetic per-box credentials. In the existing doctor probe, scan TCP ports `1–65535` from the isolated inside network. Expect only `3128` and `8000` for a default box, and exactly `3128`, `8000`, and `8001` for a board-enabled box. Check that the admin listener, direct host service, and board port on the gateway's outside address stay unreachable from inside. The board listener also stays closed to peers on the outside network. Repeat the existing internet proxy refusal checks.
+
+Check distinct upstream identities across boxes, forged authorization, JSON replies, SSE and DELETE, wrong paths and methods, oversized bodies, redirects, and an offline board. Switch to airgap during a running stream and verify upstream cancellation and refusal of new requests. An airgap startup makes zero board or model upstream connections. Check that keys and content stay out of the agent container, Docker inspection, and gateway logs.
+
+The Pi runtime fixture passed on Windows Docker Desktop with Engine 29.9.3, two synthetic agent identities, and the keyed board stub. Doctor passed all 31 checks and found exactly `3128`, `8000`, and `8001` on the inside address. The fixture confirmed that the outside-network peer could not connect. Unit tests cover redirects, response limits, and cancellation of an active stream. Native Ubuntu verification runs in the Linux pilot.
 
 ## Limits of this result
 

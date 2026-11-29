@@ -82,7 +82,8 @@ Containers reach the host through a host alias. On Docker Desktop this works for
 - A mode switched with `ezbx net` lasts until the next `ezbx up` or gateway restart, which go back to the mode in `ezbx.toml`, so a forgotten `on` never outlives its session. Hosts approved with `ezbx net allow` are saved in the box's state folder and kept (decision 11).
 - Each harness manifest lists the domains it needs, and `allow` merges the lists of the installed harnesses.
 - Cloud-backed harnesses won't work in `off`. `ezbx doctor` says so.
-- `airgap` closes the model route too, for commands that need no model at all, such as tests, builds and linters. Switching a running box to it ends model requests in flight (decision 24).
+- An optional board route gives a box access to one configured MCP endpoint in `off`, `allow`, and `on`.
+- `airgap` closes the model and board routes, for commands that need no model at all, such as tests, builds and linters. Switching a running box to it ends model and board requests in flight (decision 24).
 - The default allowlist is tiny: package registries and the code host. Everything else is added on demand. The gateway logs blocked requests, and `ezbx net allow <domain>` approves one. Allowlists are plain data files, so people can contribute to them.
 
 ## 6. The box
@@ -158,8 +159,9 @@ The full threat model is in [threat-model.md](threat-model.md): what is protecte
 6. **0.6 (`v0.6.0`):** native Linux pilot with a repeatable Ubuntu `amd64` Docker test covering gateway credentials, workspace permissions, read-only masks, model routing, isolation, and the runtime contract.
 7. **0.6.1:** first-run and recovery diagnostics, gateway activity events, and an OpenCode job in the Ubuntu pilot.
 8. **0.6.2:** recovery guidance when the box container is stopped or missing, reliable gateway event reads on Windows, a gateway event consumer test, and fake-engine acceptance tests for all seven harnesses on Ubuntu 24.04 and 26.04 `amd64`.
-9. **0.7.0 (planned):** expand testing to macOS.
-10. **Later:** cloud API keys (decision 8), tray or GUI front end, other container runtimes, a tool-calling self-test for models.
+9. **0.7.0 (planned):** add an opt-in route from each box to a local MCP board, so boxed agents can claim and update work through their caller’s service.
+10. **1.0.0 (planned):** run the macOS pilot. Local project coordination brings the board route forward.
+11. **Later:** cloud API keys (decision 8), tray or GUI front end, other container runtimes, a tool-calling self-test for models.
 
 **Before `1.0.0`**, keep the seven established harnesses and prioritize improvements to the ezbx runtime, platform support, and reliability. Maintain and verify the existing integrations as the runtime changes. Individual release scope is decided separately.
 

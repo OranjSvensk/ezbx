@@ -101,6 +101,12 @@ func startBox(cfgFlag, name string, doctorToo bool, stdout, stderr io.Writer) (b
 		return plan, err
 	}
 	plan.GatewayUser = user
+	if b.Board != nil {
+		if err := checkBoardHost(ctx, dockerIn, user, b.Board.URL); err != nil {
+			return plan, err
+		}
+		plan.Board = b.Board
+	}
 	r := &box.Runner{Docker: dockerIn, Out: stdout}
 	if err := r.Up(ctx, plan); err != nil {
 		return plan, err

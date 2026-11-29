@@ -87,7 +87,7 @@ func (r *Runner) CheckDocker(ctx context.Context) error {
 // Up creates and starts everything in the plan. It refuses to touch any
 // resource with one of the box's names that ezbx didn't create. If the box
 // is already up, it says so and changes nothing.
-func (r *Runner) Up(ctx context.Context, p Plan) error {
+func (r *Runner) Up(ctx context.Context, p Plan) (upErr error) {
 	if err := r.CheckDocker(ctx); err != nil {
 		return err
 	}
@@ -102,6 +102,10 @@ func (r *Runner) Up(ctx context.Context, p Plan) error {
 		if key, err = CleanKey(getenv(p.KeyEnv)); err != nil {
 			return fmt.Errorf("the engine key in the environment variable %s: %w", p.KeyEnv, err)
 		}
+	}
+	boardKey, err := r.boardKey(p)
+	if err != nil {
+		return err
 	}
 	// Each image must be the one ezbx build made from these inputs.
 	for _, img := range []Image{p.GatewayImage, p.BoxImage} {
@@ -133,6 +137,12 @@ func (r *Runner) Up(ctx context.Context, p Plan) error {
 	// still isolated.
 	if err := r.ensureNetwork(ctx, p.Names.Inside, p.InsideNetworkArgs(), true); err != nil {
 		return err
+	}
+	if p.Board != nil {
+		p.BoardSubnet, err = r.boardSubnet(ctx, p.Names.Inside)
+		if err != nil {
+			return err
+		}
 	}
 	if err := r.ensureNetwork(ctx, p.Names.Outside, p.OutsideNetworkArgs(), false); err != nil {
 		return err
@@ -196,9 +206,31 @@ func (r *Runner) Up(ctx context.Context, p Plan) error {
 	}
 
 	// The gateway, then the box.
-	if _, err := r.run(ctx, p.GatewayArgs()...); err != nil {
+	var createdGateway string
+	if p.Board != nil {
+		if err := writeKeyFile(p.BoardKeyFile(), boardKey, protectBoardKey, publishBoardKey); err != nil {
+			return fmt.Errorf("staging the board key: %w", err)
+		}
+		defer func() {
+			if upErr == nil {
+				return
+			}
+			if createdGateway != "" {
+				cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				defer cancel()
+				if _, err := r.run(cleanup, "container", "rm", "--force", createdGateway); err != nil {
+					upErr = errors.Join(upErr, fmt.Errorf("could not remove the incomplete board gateway: %w", err))
+					return
+				}
+			}
+			upErr = errors.Join(upErr, removeBoardKey(p.StateDir))
+		}()
+	}
+	out, err := r.run(ctx, p.GatewayArgs()...)
+	if err != nil {
 		return fmt.Errorf("creating the gateway: %w%s", err, cleanupHint)
 	}
+	createdGateway = strings.TrimSpace(string(out))
 	if _, err := r.run(ctx, p.ConnectInsideArgs()...); err != nil {
 		return fmt.Errorf("connecting the gateway to the inside network: %w%s", err, cleanupHint)
 	}
@@ -365,6 +397,9 @@ func (r *Runner) Down(ctx context.Context, box, stateDir string) error {
 	} else if had {
 		removed++
 		r.say("removed the engine key file")
+	}
+	if err := removeBoardKey(stateDir); err != nil {
+		return err
 	}
 	if removed == 0 && len(refused) == 0 {
 		r.say("box %q was not up; nothing to remove", box)

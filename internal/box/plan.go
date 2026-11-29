@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/OranjSvensk/ezbx/internal/config"
 	"github.com/OranjSvensk/ezbx/internal/harness"
 	"github.com/OranjSvensk/ezbx/internal/paths"
 )
@@ -73,6 +74,8 @@ type Plan struct {
 	EngineName   string
 	UpstreamHost string
 	DefaultModel string // what the model "default" stands for; "" for none
+	Board        *config.Board
+	BoardSubnet  string
 	KeyEnv       string // NAME of the variable holding the engine's key; up writes it to KeyFile
 
 	Network string
@@ -144,6 +147,9 @@ func (p Plan) GatewayArgs() []string {
 	if p.LogOn {
 		a = append(a, "-v", p.LogDir()+":"+logDirInside)
 	}
+	if p.Board != nil {
+		a = append(a, "-v", p.BoardKeyFile()+":"+BoardKeyMount+":ro")
+	}
 	if p.KeyEnv != "" {
 		// A file, not "-e NAME": docker inspect shows a container's
 		// environment in plain text, but not what is in its mounted files.
@@ -161,6 +167,9 @@ func (p Plan) GatewayArgs() []string {
 	}
 	if p.KeyEnv != "" {
 		a = append(a, "--key-file", keyInside)
+	}
+	if p.Board != nil {
+		a = append(a, "--board-subnet", p.BoardSubnet, "--board-url", p.Board.URL, "--board-key-file", BoardKeyMount)
 	}
 	a = append(a, "--proxy", proxyAddr, "--network", p.Network)
 	for _, h := range p.Allow {
