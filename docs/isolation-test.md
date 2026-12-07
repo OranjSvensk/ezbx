@@ -314,6 +314,8 @@ The [v0.6.1 pilot run](https://github.com/OranjSvensk/ezbx/actions/runs/45892591
 
 The [v0.6.2 pilot run](https://github.com/OranjSvensk/ezbx/actions/runs/45967108613) passed all fourteen jobs, one per harness on Ubuntu 24.04 and 26.04 `amd64`. Each harness returned the fake engine's text reply on its expected gateway API route. The Pi jobs also tested recovery from a stopped airgap box and consumer reconnect, deduplication, and recovery after a gateway replay gap.
 
+The [v0.8.0 pilot run](https://github.com/OranjSvensk/ezbx/actions/runs/47729489164) passed all sixteen jobs: the fourteen `amd64` jobs, and Pi and OpenClaw on Ubuntu 24.04 `arm64` (`aarch64`, Docker Engine 28.0.4). Both `arm64` harnesses returned the fake engine's text reply through the gateway. Before its acceptance test, the `arm64` Pi job checked that `ezbx build` refuses a box with Claude Code, whose pinned install is `amd64` only, before building any image.
+
 The jobs used temporary workspaces writable by the container agent. See [native Linux setup](getting-started.md#native-linux-pilot) for the verified setup and its limits.
 
 ## Board route acceptance

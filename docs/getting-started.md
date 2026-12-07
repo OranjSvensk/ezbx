@@ -39,11 +39,7 @@ scoop bucket add ezbx https://github.com/OranjSvensk/scoop-bucket
 scoop install ezbx
 ```
 
-Or install via **Winget** (once the `microsoft/winget-pkgs` submission is merged):
-
-```text
-winget install OranjSvensk.ezbx
-```
+A Winget package is planned for `1.0.0`.
 
 Or download a release archive from [GitHub Releases](https://github.com/OranjSvensk/ezbx/releases), unpack `ezbx.exe` (or `ezbx`) onto your `PATH`, and check the SHA-256 checksum in `checksums.txt`.
 
