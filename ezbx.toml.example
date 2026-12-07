@@ -66,4 +66,5 @@ api     = "auto"                  # auto | openai | lmstudio | anthropic (auto:
 # name       = "Big model"
 
 [gateway]
-log = true                        # keep a request log in the state folder
+log = true                        # keep a request log in the state folder (rotated at 10 MB)
+# max_model_requests = 1          # model requests each box sends at once; the rest wait (0: no limit)

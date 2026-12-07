@@ -13,6 +13,7 @@ A harness is an agent tool that runs inside the box. Each lives in `harnesses/<i
 | `install` | yes | How it is installed (see below). The version must be pinned. |
 | `binary` | yes | Command name that must exist after install: lowercase letters, digits, dots and dashes only, because it becomes a word in the image's build script. |
 | `runtime` | yes | `node`, `python` or `binary`. Tells the image builder which toolchain to include. |
+| `architectures` | yes | The Linux CPU architectures, in Docker's names (`amd64`, `arm64`), whose box image the pinned install builds and runs on. A lockfile that pins a platform package (such as a `linux-x64` program or `x86_64` wheels) supports only that one. `ezbx build` and `ezbx doctor` refuse a harness that doesn't list the architecture of the Docker engine's containers. |
 | `tools` | no | Tool ids from the catalogue (`catalog/tools/`) the harness always needs, built into the box with it whatever the config chooses. Pi needs `fd` and `ripgrep`. See [build.md](build.md). |
 | `env` | no | Environment variables set in the box for this harness. Never secrets, and never the variables ezbx sets itself (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`, `ALL_PROXY`, `HOME`, `PATH`, `USER`), since changing the proxy settings could send traffic past the network switch. Two harnesses in one box may not set the same variable differently. |
 | `config` | no | Config files to generate (see below). |

@@ -100,7 +100,7 @@ func showNet(ctx context.Context, r *box.Runner, t target, w io.Writer) error {
 	if s.Proxy != nil {
 		fmt.Fprintf(w, "Since the gateway started: %d allowed, %d blocked, %d failed, %d open now\n", s.Proxy.Allowed, s.Proxy.Blocked, s.Proxy.Failed, s.Proxy.Open)
 	}
-	data, err := box.TailFile(box.LogFileFor(t.dirs.Box(t.name)), 1<<20)
+	data, err := box.TailLog(box.LogFileFor(t.dirs.Box(t.name)), 1<<20)
 	if err != nil {
 		fmt.Fprintln(w, "Recently blocked: unknown (no gateway log in the state folder)")
 		return nil

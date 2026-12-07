@@ -47,6 +47,11 @@ type Config struct {
 	// DefaultModel replaces the model "default" in requests; "" leaves it.
 	DefaultModel string
 
+	// MaxModelRequests is how many model requests (POSTs other than token
+	// counting) may reach the engine at once; the rest wait their turn.
+	// 0 means no limit.
+	MaxModelRequests int
+
 	// MaxBuffered caps the memory used by all request bodies held at the
 	// same time. A request that would go over it gets a 503 "busy" reply.
 	// 0 means 256 MiB.
@@ -99,6 +104,7 @@ type Gateway struct {
 	transport *http.Transport
 	proxy     *httputil.ReverseProxy
 	log       *logger
+	queue     *queue // nil: no limit on model requests at once
 
 	// mu guards airgap and inflight together, so a model request can't start
 	// unseen while the mode changes to airgap.
@@ -118,8 +124,9 @@ type reqInfo struct {
 	ttfb       time.Duration
 	cancel     context.CancelFunc
 	idleHit    atomic.Bool
-	cut        atomic.Bool // ended by a change to airgap
-	listBudget int64       // shared memory reserved for rewriting the model list
+	cut        atomic.Bool   // ended by a change to airgap
+	listBudget int64         // shared memory reserved for rewriting the model list
+	queued     time.Duration // time spent waiting for a turn (queue.go)
 
 	// Token counts the reply reported (usage.go); 0 when it didn't.
 	tokensIn, tokensOut int
@@ -140,6 +147,10 @@ func New(cfg Config) (*Gateway, error) {
 		log:     newLogger(cfg.Log, cfg.Event),
 		airgap:  cfg.Airgap,
 	}
+	if cfg.MaxModelRequests < 0 || cfg.MaxModelRequests > MaxModelRequestsLimit {
+		return nil, fmt.Errorf("the most model requests at once must be 0 (no limit) to %d", MaxModelRequestsLimit)
+	}
+	g.queue = newQueue(cfg.MaxModelRequests)
 	if g.maxBody <= 0 {
 		g.maxBody = defaultMaxBody
 	}
@@ -299,16 +310,17 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request) {
 
 	defer func() {
 		e := entry{
-			Time:   info.start.UTC().Format(time.RFC3339Nano),
-			ID:     info.id,
-			Route:  "model",
-			Method: r.Method,
-			Path:   r.URL.Path,
-			Engine: info.t.engine,
-			Model:  info.model,
-			Status: rec.status,
-			Ms:     time.Since(info.start).Milliseconds(),
-			TTFBMs: info.ttfb.Milliseconds(),
+			Time:    info.start.UTC().Format(time.RFC3339Nano),
+			ID:      info.id,
+			Route:   "model",
+			Method:  r.Method,
+			Path:    r.URL.Path,
+			Engine:  info.t.engine,
+			Model:   info.model,
+			Status:  rec.status,
+			Ms:      time.Since(info.start).Milliseconds(),
+			TTFBMs:  info.ttfb.Milliseconds(),
+			QueueMs: info.queued.Milliseconds(),
 		}
 		rec.usage.finish(info)
 		e.TokensIn, e.TokensOut = info.tokensIn, info.tokensOut
@@ -352,6 +364,28 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request) {
 			writeError(rec, http.StatusBadRequest, "bad_request", "The request body could not be read.")
 		}
 		return
+	}
+
+	// Wait for a turn only after the body is read: Go's server notices a
+	// client that leaves only once the body is read, so a request waiting
+	// before that would never see its client go. Airgap cancels ctx through
+	// info.cancel.
+	if g.queue != nil && queued(r) {
+		waitStart := time.Now()
+		full, err := g.queue.acquire(ctx)
+		info.queued = time.Since(waitStart)
+		switch {
+		case full:
+			rec.Header().Set("Retry-After", "1")
+			writeError(rec, http.StatusServiceUnavailable, "gateway_busy", "Too many model requests are waiting for a turn. Try again shortly.")
+			return
+		case err != nil:
+			if info.cut.Load() {
+				writeError(rec, http.StatusForbidden, reasonAirgap, "The network was switched to airgap while this request waited for a turn.")
+			}
+			return
+		}
+		defer g.queue.release()
 	}
 
 	ctx = context.WithValue(ctx, ctxKey{}, info)

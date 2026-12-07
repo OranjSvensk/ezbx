@@ -62,12 +62,13 @@ func NamesFor(box string) Names {
 
 // Plan is everything ezbx up will do for one box.
 type Plan struct {
-	Box         string
-	Names       Names
-	Workspace   string // full host path
-	StateDir    string // this box's state folder on the host
-	LogOn       bool
-	GatewayUser string // optional user and group owning the gateway's host bind mounts
+	Box              string
+	Names            Names
+	Workspace        string // full host path
+	StateDir         string // this box's state folder on the host
+	LogOn            bool
+	MaxModelRequests int    // 0: no limit
+	GatewayUser      string // optional user and group owning the gateway's host bind mounts
 
 	Upstream     string // engine address as the gateway sees it
 	EngineID     string
@@ -180,6 +181,9 @@ func (p Plan) GatewayArgs() []string {
 	a = append(a, "--admin", adminAddr, "--admin-token-file", tokenInside)
 	if p.LogOn {
 		a = append(a, "--log", logDirInside+"/gateway.log", "--event-box", p.Box)
+	}
+	if p.MaxModelRequests > 0 {
+		a = append(a, "--max-model-requests", strconv.Itoa(p.MaxModelRequests))
 	}
 	return a
 }

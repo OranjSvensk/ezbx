@@ -94,7 +94,15 @@ type Model struct {
 // Gateway settings.
 type Gateway struct {
 	Log *bool `toml:"log"` // keep a request log; on by default
+
+	// MaxModelRequests is how many model requests each box's gateway sends
+	// to the engine at once; the rest wait their turn. 0 means no limit.
+	MaxModelRequests int `toml:"max_model_requests"`
 }
+
+// MaxModelRequestsLimit is the largest gateway.max_model_requests. The
+// gateway has the same limit (gateway.MaxModelRequestsLimit).
+const MaxModelRequestsLimit = 64
 
 // Defaults used when the file leaves a value out.
 // (There is no fixed default memory limit: it comes from Docker's memory.)
@@ -245,6 +253,9 @@ func (c *Config) check() error {
 	}
 	if err := CheckDefaultModel(e.DefaultModel); err != nil {
 		return errors.New("engine.default_model " + err.Error())
+	}
+	if n := c.Gateway.MaxModelRequests; n < 0 || n > MaxModelRequestsLimit {
+		return fmt.Errorf("gateway.max_model_requests must be 0 (no limit) to %d", MaxModelRequestsLimit)
 	}
 	for id, m := range c.Models {
 		if m.ContextWindow < 0 || m.MaxTokens < 0 {

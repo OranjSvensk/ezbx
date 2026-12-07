@@ -16,21 +16,24 @@ import (
 
 // Manifest describes one harness.
 type Manifest struct {
-	Schema   int               `json:"schema"`
-	ID       string            `json:"id"`
-	Name     string            `json:"name"`
-	Kind     string            `json:"kind"`
-	Install  Install           `json:"install"`
-	Binary   string            `json:"binary"`
-	Runtime  string            `json:"runtime"`
-	Tools    []string          `json:"tools"` // catalogue tools always built in with this harness
-	Env      map[string]string `json:"env"`
-	Config   []ConfigFile      `json:"config"`
-	Launch   Launch            `json:"launch"`
-	Autonomy Autonomy          `json:"autonomy"`
-	Network  Network           `json:"network"`
-	Secrets  []string          `json:"secrets"`
-	Verified Verified          `json:"verified"`
+	Schema  int     `json:"schema"`
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`
+	Kind    string  `json:"kind"`
+	Install Install `json:"install"`
+	Binary  string  `json:"binary"`
+	Runtime string  `json:"runtime"`
+	// Architectures are the Linux CPU architectures (Docker's names, amd64
+	// or arm64) whose box image the pinned install builds and runs on.
+	Architectures []string          `json:"architectures"`
+	Tools         []string          `json:"tools"` // catalogue tools always built in with this harness
+	Env           map[string]string `json:"env"`
+	Config        []ConfigFile      `json:"config"`
+	Launch        Launch            `json:"launch"`
+	Autonomy      Autonomy          `json:"autonomy"`
+	Network       Network           `json:"network"`
+	Secrets       []string          `json:"secrets"`
+	Verified      Verified          `json:"verified"`
 }
 
 // Install says how the harness is installed.
@@ -123,6 +126,31 @@ func LoadFS(fsys fs.FS) ([]Manifest, error) {
 	return out, nil
 }
 
+// Architectures are the CPU architectures a manifest may list.
+var Architectures = map[string]bool{"amd64": true, "arm64": true}
+
+// Supports reports whether the harness's pinned install runs on arch, a
+// Docker engine's architecture such as amd64 or arm64.
+func (m Manifest) Supports(arch string) bool {
+	for _, a := range m.Architectures {
+		if a == arch {
+			return true
+		}
+	}
+	return false
+}
+
+// Unsupported lists the ids of the harnesses that don't run on arch.
+func Unsupported(list []Manifest, arch string) []string {
+	var out []string
+	for _, m := range list {
+		if !m.Supports(arch) {
+			out = append(out, m.ID)
+		}
+	}
+	return out
+}
+
 // Find returns the manifest with the given id.
 func Find(list []Manifest, id string) (Manifest, bool) {
 	for _, m := range list {
@@ -168,6 +196,16 @@ func (m Manifest) validate(folder string) error {
 	}
 	if m.Install.Script == "" {
 		return fmt.Errorf("install.script is required")
+	}
+	if len(m.Architectures) == 0 {
+		return fmt.Errorf("architectures is required: the CPU architectures its pinned install supports, such as [\"amd64\"]")
+	}
+	archSeen := map[string]bool{}
+	for _, a := range m.Architectures {
+		if !Architectures[a] || archSeen[a] {
+			return fmt.Errorf("architectures: %q must be amd64 or arm64, each listed once", a)
+		}
+		archSeen[a] = true
 	}
 	// Tool ids only; whether they exist is checked against the catalogue
 	// when an image is planned.

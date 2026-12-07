@@ -66,7 +66,8 @@ func runGateway(args []string, stdout, stderr io.Writer) int {
 	boardKey := fs.String("board-key-file", "", "private file holding the board bearer token")
 	keyEnv := fs.String("key-env", "", "NAME of an environment variable holding the engine's key")
 	keyFile := fs.String("key-file", "", "file holding the engine's key (what ezbx up uses); read at start")
-	logFile := fs.String("log", "-", "where to write the JSON log; - means standard output")
+	logFile := fs.String("log", "-", "where to write the JSON log, rotated at 10 MB with one older file kept; - means standard output")
+	maxModel := fs.Int("max-model-requests", 0, "model requests sent to the engine at once; the rest wait their turn (0: no limit)")
 	eventBox := fs.String("event-box", "", "record gateway events for this box beside the log file")
 	proxyAddr := fs.String("proxy", "", "address for the egress proxy; empty means no proxy")
 	network := fs.String("network", gateway.ModeOff, "network mode: airgap (the model route closed too), off, allow or on")
@@ -133,7 +134,7 @@ func runGateway(args []string, stdout, stderr io.Writer) int {
 
 	logOut := stdout
 	if *logFile != "-" {
-		f, err := os.OpenFile(*logFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		f, err := gateway.OpenRotating(*logFile, gateway.LogMaxBytes)
 		if err != nil {
 			fmt.Fprintln(stderr, "cannot open the log file:", err)
 			return 1
@@ -154,7 +155,7 @@ func runGateway(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 	}
-	gw, err := gateway.New(gateway.Config{Upstream: *upstream, EngineID: *engine, Key: key, Log: logOut, Event: record, UpstreamHost: *upstreamHost, DefaultModel: *defaultModel, Airgap: airgap})
+	gw, err := gateway.New(gateway.Config{Upstream: *upstream, EngineID: *engine, Key: key, Log: logOut, Event: record, UpstreamHost: *upstreamHost, DefaultModel: *defaultModel, Airgap: airgap, MaxModelRequests: *maxModel})
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2

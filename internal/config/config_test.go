@@ -56,6 +56,28 @@ func TestParseGood(t *testing.T) {
 	}
 }
 
+func TestMaxModelRequests(t *testing.T) {
+	base := "version = 1\n[box.main]\nworkspace = '/w'\nharnesses = [\"pi\"]\n[gateway]\n"
+	for _, c := range []struct {
+		value string
+		want  int
+		ok    bool
+	}{{"", 0, true}, {"max_model_requests = 0\n", 0, true}, {"max_model_requests = 1\n", 1, true}, {"max_model_requests = 64\n", 64, true},
+		{"max_model_requests = 65\n", 0, false}, {"max_model_requests = -1\n", 0, false}} {
+		cfg, err := Parse(base + c.value)
+		if (err == nil) != c.ok {
+			t.Errorf("%q: %v", c.value, err)
+			continue
+		}
+		if err == nil && cfg.Gateway.MaxModelRequests != c.want {
+			t.Errorf("%q: got %d", c.value, cfg.Gateway.MaxModelRequests)
+		}
+		if err != nil && !strings.Contains(err.Error(), "gateway.max_model_requests") {
+			t.Errorf("%q: the error doesn't name the setting: %v", c.value, err)
+		}
+	}
+}
+
 func TestDefaults(t *testing.T) {
 	c, err := Parse("version = 1\n[box.main]\nworkspace = '/w'\nharnesses = [\"pi\"]\n")
 	if err != nil {

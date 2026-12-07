@@ -130,13 +130,16 @@ One JSON object per line, written to the per-user state folder (decided in `init
 | `blocked`, `reason` | Proxy: `blocked` is true when the network rules refused the request, and `reason` says which rule (`network_off`, `not_on_allowlist`, `local_address`, `port_not_allowed`). A request that failed for another reason has a `reason` (`lookup_failed`, `connect_failed`, `bad_host`, `proxy_busy`) but isn't `blocked`. |
 | `closed` | `network_tightened` when a mode change ended the tunnel, or (in `airgap`) the model request. |
 | `doctor` | Proxy: true for `ezbx doctor`'s own probes, which carry `X-Ezbx-Doctor: 1`. `ezbx net` leaves them out of its list of blocked hosts; the proxy applies its rules to them as to anything else, and drops the header from what it forwards. |
-| `ms`, `ttfb_ms` | Total time and, on the model route, time to the first byte. For a tunnel, `ms` is how long it stayed open. |
+| `ms`, `ttfb_ms` | Total time and, on the model route, time to the first byte. For a tunnel, `ms` is how long it stayed open. Both include any time spent waiting for a turn. |
+| `queue_ms` | Model route, with `max_model_requests` set: how long the request waited for a turn (section 8a). Left out when it didn't wait. |
 | `end` | Only when a reply was cut short: `client_gone` (the box left; the status is then 499) or `engine_idle` (the engine went quiet). |
 | `tokens_in`, `tokens_out` | Model route: the token counts the reply reported, read from what the gateway sent the box (a JSON body up to 4 MiB, or a stream's `data:` lines up to 1 MiB each), in OpenAI's or Anthropic's shape. Left out when the reply reported none. |
 
 Built today: everything above. When the gateway translates a stream from an OpenAI-compatible server, it asks for the counts with `stream_options.include_usage` and asks again without it if the server answers 400; the real numbers then reach the harness too (they used to be placeholders). A plain stream passed through is left as the harness asked for it, so its counts are logged only when the harness asked for usage. A proxy line is written when a tunnel ends, with `time` set to when it started. The admin token never appears in the log.
 
-Prompts and responses are **not** logged. A switch to log them, and rotation by size, are planned.
+Prompts and responses are **not** logged. A switch to log them is planned.
+
+**Rotation.** A log file is moved aside to `gateway.log.1` when the next line would take it past 10 MB, replacing any older `gateway.log.1`, so a box's log takes at most about 20 MB. Lines are never split between the two files. If the move fails (on Windows, another program may briefly hold the file open), the gateway keeps writing to the same file and tries again after another 1 MB. `ezbx net` reads both files when it lists recently blocked hosts. Gateway events (`ezbx events --gateway`) have their own bounded journal and are not affected.
 
 ## 7. Health and status
 
@@ -181,6 +184,7 @@ Errors use the OpenAI-style error body so harnesses display them sensibly.
 | Engine not reachable | 502, with a message telling you to run `ezbx doctor`. |
 | Engine didn't start answering in time | 504. |
 | Too many large requests held at once | 503 with `Retry-After`. |
+| Too many model requests waiting for a turn (section 8a) | 503 `gateway_busy` with `Retry-After`. |
 | Body too large | 413. |
 | Path not allowed, or a protocol upgrade | 400. |
 | Method other than GET, HEAD or POST | 405. |
@@ -188,6 +192,23 @@ Errors use the OpenAI-style error body so harnesses display them sensibly.
 | Proxy blocked | 403 with the reason and what to run in the body, and a log line. |
 | Proxy can't resolve or reach the host | 502. |
 | Too many open proxy connections | 503 with `Retry-After`. |
+
+## 8a. Model requests at once
+
+By default the gateway sends every model request to the engine as it arrives, and queuing is left to the engine. A box that shares one GPU between several agents, or a server that handles one request at a time badly, can limit this:
+
+```toml
+[gateway]
+max_model_requests = 1   # 0 (the default) means no limit; at most 64
+```
+
+- Every `POST` on the model route counts (chat completions, responses, messages, embeddings and the rest), except `/v1/messages/count_tokens`, which is cheap or answered by the gateway itself. The model list never waits.
+- A request waits for a turn after its body has been read. Turns are given in arrival order.
+- A request that waits records how long in `queue_ms` in the log and `queueMs` in its `gateway.request` event.
+- Up to 64 requests can wait. Past that the gateway answers 503 `gateway_busy` with `Retry-After: 1`.
+- A client that leaves while waiting is logged as 499 `client_gone` and never reaches the engine. Switching to `airgap` ends waiting requests as it ends running ones.
+- **The limit is per box.** Each box has its own gateway, so two boxes with `max_model_requests = 1` can still send two requests to the same server at once.
+- Like `log`, the setting takes effect when the box is created: run `ezbx down` and `ezbx up` after changing it. `ezbx version --json` lists `gateway-queue` when the program supports it.
 
 ## 9. Admin API (first set)
 
@@ -259,5 +280,5 @@ Docker: the gateway image ([docker/gateway.Dockerfile](../docker/gateway.Dockerf
 ## 13. Open questions
 
 1. ~~How each engine reports token usage in streamed responses.~~ The gateway asks for it (decision 25). Still to check live: which servers accept `stream_options`.
-2. Whether the gateway should enforce one request at a time per engine, or leave queuing to the engine.
+2. ~~Whether the gateway should enforce one request at a time per engine, or leave queuing to the engine.~~ Decided: left to the engine by default, with an optional per-box limit (section 8a). A limit shared by several boxes would need a coordinator on the host and is not built.
 3. ~~Default location of the state folder and logs.~~ Decided in `init-flow.md`: a per-user state folder, never inside the workspace and never mounted into the box.

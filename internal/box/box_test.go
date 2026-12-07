@@ -113,10 +113,15 @@ func TestGatewayArgs(t *testing.T) {
 		}
 	}
 
+	p.MaxModelRequests = 3
+	if a = p.GatewayArgs(); !has(a, "--max-model-requests", "3") {
+		t.Errorf("gateway lacks the request limit: %v", a)
+	}
+	p.MaxModelRequests = 0
 	p.LogOn, p.KeyEnv, p.UpstreamHost, p.Allow, p.DefaultModel = false, "", "", nil, ""
 	a = p.GatewayArgs()
 	for _, x := range a {
-		if x == "--log" || x == "--key-file" || x == "--upstream-host" || x == "--default-model" || x == "--allow" || strings.Contains(x, "/var/log/ezbx") || strings.Contains(x, "engine-key") || x == "-e" {
+		if x == "--log" || x == "--max-model-requests" || x == "--key-file" || x == "--upstream-host" || x == "--default-model" || x == "--allow" || strings.Contains(x, "/var/log/ezbx") || strings.Contains(x, "engine-key") || x == "-e" {
 			t.Errorf("unexpected %q when off: %v", x, a)
 		}
 	}

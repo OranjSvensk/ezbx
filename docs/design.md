@@ -161,8 +161,10 @@ The full threat model is in [threat-model.md](threat-model.md): what is protecte
 8. **0.6.2:** recovery guidance when the box container is stopped or missing, reliable gateway event reads on Windows, a gateway event consumer test, and fake-engine acceptance tests for all seven harnesses on Ubuntu 24.04 and 26.04 `amd64`.
 9. **0.7.0:** add an opt-in route from each box to a local MCP board, so boxed agents can claim and update work through an external service.
 10. **0.7.1:** accept the Docker Desktop host alias for the board endpoint and send a loopback HTTP `Host` header while preserving the configured TLS hostname.
-11. **1.0.0 (planned):** run the macOS pilot.
-12. **Later:** cloud API keys (decision 8), tray or GUI front end, other container runtimes, a tool-calling self-test for models.
+11. **0.8.0 (planned):** gateway log rotation, an optional per-box limit on model requests at once ([gateway.md](gateway.md), section 8a), and an Ubuntu `arm64` pilot for the harnesses whose pinned installs run there, with a clear refusal for the others.
+12. **0.9.0 (planned):** per-architecture lockfiles so all seven harnesses build on `arm64`, which the macOS pilot also needs.
+13. **1.0.0 (planned):** run the macOS pilot.
+14. **Later:** cloud API keys (decision 8), tray or GUI front end, other container runtimes, a tool-calling self-test for models.
 
 **Before `1.0.0`**, keep the seven established harnesses and prioritize improvements to the ezbx runtime, platform support, and reliability. Maintain and verify the existing integrations as the runtime changes. Individual release scope is decided separately.
 

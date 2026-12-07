@@ -131,7 +131,7 @@ Starting with `v0.6.1`, use `ezbx events --jsonl --gateway --box NAME` to watch 
 
 | Event | Data |
 |---|---|
-| `gateway.request` | `requestId`, `endpoint`, `status`, `durationMs`, and when present `tokensIn`, `tokensOut`, `end`, `closed`, or `reason`. The endpoint is a known model API path or `other`. Status may be 499 if the client disconnected. |
+| `gateway.request` | `requestId`, `endpoint`, `status`, `durationMs`, and when present `queueMs`, `tokensIn`, `tokensOut`, `end`, `closed`, or `reason`. The endpoint is a known model API path or `other`. Status may be 499 if the client disconnected. `queueMs` is the time a request waited for a turn under `[gateway] max_model_requests` (feature `gateway-queue`) and is included in `durationMs`. |
 | `gateway.board_request` | `requestId`, `method` (`GET`, `POST`, `DELETE` or `other`), `status`, `durationMs`, and optionally `reason`. Streaming requests are recorded on completion. |
 | `gateway.blocked_host` | `requestId`, `host`, `status`, `reason`, and `doctor: true` when the probe marker was present. Hostnames and IP addresses are normalized. Ports and IPv6 scope identifiers are omitted. DNS and connection failures are outside this event type. |
 
@@ -188,7 +188,7 @@ ezbx version --json
   "ok": true,
   "version": "0.7.0",
   "contractVersion": 1,
-  "features": ["board-route", "events-jsonl", "gateway-events-jsonl", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"],
+  "features": ["board-route", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"],
   "platform": "windows/amd64"
 }
 ```

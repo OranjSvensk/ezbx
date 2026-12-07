@@ -21,7 +21,10 @@ type entry struct {
 	Status int    `json:"status"`
 	Ms     int64  `json:"ms"`
 	TTFBMs int64  `json:"ttfb_ms,omitempty"`
-	End    string `json:"end,omitempty"` // client_gone or engine_idle when a reply was cut short
+	// QueueMs is how long a model request waited for a turn when the most
+	// requests at once is limited. Ms and TTFBMs include it.
+	QueueMs int64  `json:"queue_ms,omitempty"`
+	End     string `json:"end,omitempty"` // client_gone or engine_idle when a reply was cut short
 
 	// Model route: the token counts the reply reported, when it did.
 	TokensIn  int `json:"tokens_in,omitempty"`
@@ -77,13 +80,14 @@ func (l *logger) recordActivity(e entry) {
 			Endpoint  string `json:"endpoint"`
 			Status    int    `json:"status"`
 			Duration  int64  `json:"durationMs"`
+			Queue     int64  `json:"queueMs,omitempty"`
 			TokensIn  int    `json:"tokensIn,omitempty"`
 			TokensOut int    `json:"tokensOut,omitempty"`
 			End       string `json:"end,omitempty"`
 			Closed    string `json:"closed,omitempty"`
 			Reason    string `json:"reason,omitempty"`
 		}{
-			RequestID: e.ID, Endpoint: endpoint, Status: e.Status, Duration: e.Ms,
+			RequestID: e.ID, Endpoint: endpoint, Status: e.Status, Duration: e.Ms, Queue: e.QueueMs,
 			TokensIn: e.TokensIn, TokensOut: e.TokensOut, End: e.End, Closed: e.Closed, Reason: e.Reason,
 		})
 	case e.Route == "board":

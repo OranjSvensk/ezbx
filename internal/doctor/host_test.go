@@ -560,6 +560,45 @@ func TestFirstRunRecovery(t *testing.T) {
 	}
 }
 
+func TestHarnessArchitectures(t *testing.T) {
+	for _, c := range []struct {
+		arch   string
+		status Status
+		detail string
+	}{
+		{"amd64", Pass, "amd64"},
+		{"arm64", Fail, "the pinned install of claude, codex doesn't run on arm64"},
+		{"", Warn, "couldn't ask Docker"},
+	} {
+		f := goodDocker()
+		docker := func(ctx context.Context, args ...string) ([]byte, error) {
+			if len(args) == 3 && args[0] == "version" && args[2] == "{{.Server.Arch}}" {
+				return []byte(c.arch + "\n"), nil
+			}
+			return f.run(ctx, args...)
+		}
+		r := Run(t.Context(), HostConfig{
+			Box: "t", Docker: docker, SkipEngine: true, Images: goodImages,
+			HarnessArch: map[string][]string{"codex": {"amd64"}, "pi": {"amd64", "arm64"}, "claude": {"amd64"}},
+		})
+		got := find(t, r, "harnesses run on this CPU")
+		if got.Status != c.status || !strings.Contains(got.Detail, c.detail) {
+			t.Errorf("%q: %+v", c.arch, got)
+		}
+		if c.status == Fail && !strings.Contains(got.Fix, "ezbx build --box t") {
+			t.Errorf("fix: %q", got.Fix)
+		}
+	}
+	// Without the harness list the doctor doesn't ask Docker at all.
+	f := goodDocker()
+	Run(t.Context(), HostConfig{Box: "t", Docker: f.run, SkipEngine: true, Images: goodImages})
+	for _, args := range f.ran {
+		if strings.Contains(strings.Join(args, " "), "Server.Arch") {
+			t.Errorf("asked for the architecture without a harness list: %v", args)
+		}
+	}
+}
+
 func TestDoctorRecoversAnIncompleteBox(t *testing.T) {
 	for _, state := range []string{"missing", "stopped"} {
 		t.Run(state, func(t *testing.T) {

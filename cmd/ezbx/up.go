@@ -197,7 +197,7 @@ func makePlan(ctx context.Context, cfg *config.Config, name string, dirs paths.D
 		return box.Plan{}, err
 	}
 	plan := box.Plan{
-		Box: name, Names: box.NamesFor(name), Workspace: ws, StateDir: dirs.Box(name), LogOn: cfg.LogOn(),
+		Box: name, Names: box.NamesFor(name), Workspace: ws, StateDir: dirs.Box(name), LogOn: cfg.LogOn(), MaxModelRequests: cfg.Gateway.MaxModelRequests,
 		Network: b.Network, Allow: box.AllowList(b.Allow, chosen),
 		Memory: memoryLimit(ctx, b.Memory), CPUs: b.CPUsFlag(), PIDs: b.PIDs,
 		Harnesses: b.Harnesses, Env: env,

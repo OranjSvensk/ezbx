@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -35,6 +36,9 @@ type HostConfig struct {
 	// Nil skips the image checks, with ImagesNote (or a default) as the reason.
 	Images     map[string]Image
 	ImagesNote string
+	// HarnessArch maps each of the box's harnesses to the CPU architectures
+	// its pinned install runs on. Nil skips the check.
+	HarnessArch map[string][]string
 	// ReadOnly are the read-only folders ezbx up recorded for this box;
 	// ReadOnlyNote says why they couldn't be read.
 	ReadOnly     []ReadOnlyFolder
@@ -192,6 +196,7 @@ func Run(ctx context.Context, cfg HostConfig) Report {
 
 	// Networks.
 	start := "Start with ezbx up --box " + cfg.Box + "."
+	checkHarnessArch(ctx, &r, cfg)
 	if gwErr != nil {
 		checkLocalImage(ctx, &r, cfg, "gateway")
 	}
@@ -670,6 +675,34 @@ func writableStatus(ctx context.Context, cfg HostConfig, boxName string) (Status
 		return Fail, detail, "If Docker created this folder, fix it with: ezbx admin shell" + flag + " -- chown 1000:1000 /workspace"
 	}
 	return Fail, detail, "Check write access and Docker Desktop file sharing for the host folder set by workspace in ezbx.toml."
+}
+
+// checkHarnessArch fails when a harness of the box can't run on the CPU
+// architecture of the Docker engine's containers, which ezbx build refuses.
+func checkHarnessArch(ctx context.Context, r *Report, cfg HostConfig) {
+	if cfg.HarnessArch == nil {
+		return
+	}
+	const name = "harnesses run on this CPU"
+	out, err := cfg.Docker(ctx, "version", "--format", "{{.Server.Arch}}")
+	arch := strings.TrimSpace(string(out))
+	if err != nil || arch == "" {
+		r.add("Images", name, Warn, "couldn't ask Docker for its CPU architecture", "")
+		return
+	}
+	var bad []string
+	for id, archs := range cfg.HarnessArch {
+		if !slices.Contains(archs, arch) {
+			bad = append(bad, id)
+		}
+	}
+	if len(bad) == 0 {
+		r.add("Images", name, Pass, arch, "")
+		return
+	}
+	sort.Strings(bad)
+	r.add("Images", name, Fail, "Docker runs "+arch+" containers; the pinned install of "+strings.Join(bad, ", ")+" doesn't run on "+arch,
+		"Keep only harnesses that run on "+arch+" with ezbx harness add or remove --box "+cfg.Box+", then run ezbx build --box "+cfg.Box+".")
 }
 
 // checkLocalImage also works before the first start, when there is no

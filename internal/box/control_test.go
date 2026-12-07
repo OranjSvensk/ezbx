@@ -141,6 +141,39 @@ func TestTailFile(t *testing.T) {
 	}
 }
 
+func TestTailLogReadsTheRotatedFile(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "gateway.log")
+	if _, err := TailLog(f, 100); err == nil {
+		t.Error("no log at all should be an error")
+	}
+	os.WriteFile(f+".1", []byte("o1\no2\no3\n"), 0o600)
+	got, err := TailLog(f, 100)
+	if err != nil || string(got) != "o1\no2\no3\n" {
+		t.Errorf("only the rotated file: %q %v", got, err)
+	}
+	os.WriteFile(f, []byte("c1\nc2\n"), 0o600)
+	got, err = TailLog(f, 100)
+	if err != nil || string(got) != "o1\no2\no3\nc1\nc2\n" {
+		t.Errorf("both, oldest first: %q %v", got, err)
+	}
+	// 6 bytes are left for the rotated file; its tail starts mid-file, so
+	// the cut first line is dropped.
+	got, _ = TailLog(f, 12)
+	if string(got) != "o3\nc1\nc2\n" {
+		t.Errorf("limited: %q", got)
+	}
+	got, _ = TailLog(f, 6)
+	if string(got) != "c1\nc2\n" {
+		t.Errorf("the current file alone fills the limit: %q", got)
+	}
+	os.Remove(f + ".1")
+	got, err = TailLog(f, 100)
+	if err != nil || string(got) != "c1\nc2\n" {
+		t.Errorf("only the current file: %q %v", got, err)
+	}
+}
+
 func TestAdminNeedsARunningGateway(t *testing.T) {
 	f := newFake()
 	r := runner(f)

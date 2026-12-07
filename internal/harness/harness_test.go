@@ -155,7 +155,7 @@ func TestRenderOpenCodeConfig(t *testing.T) {
 const goodManifest = `{
   "schema": 1, "id": "demo", "name": "Demo", "kind": "coding",
   "install": {"type": "npm", "package": "demo", "version": "1.2.3", "script": "install.sh", "lockfile": "package-lock.json"},
-  "binary": "demo", "runtime": "node", "env": {"DEMO_QUIET": "1"},
+  "binary": "demo", "runtime": "node", "architectures": ["amd64"], "env": {"DEMO_QUIET": "1"},
   "config": [{"path": "~/.demo/config.json", "mode": "0600", "content": {"url": "${gateway.baseUrl}"}}],
   "launch": {"command": ["demo"], "cwd": "/workspace"},
   "autonomy": {"flag": null, "note": ""},
@@ -199,6 +199,10 @@ func TestManifestValidation(t *testing.T) {
 		"binary with a slash":   {`"binary": "demo"`, `"binary": "../demo"`},
 		"binary with a quote":   {`"binary": "demo"`, `"binary": "demo'"`},
 		"no binary":             {`"binary": "demo"`, `"binary": ""`},
+		"no architectures":      {`"architectures": ["amd64"]`, `"architectures": []`},
+		"architectures missing": {`"architectures": ["amd64"], `, ``},
+		"unknown architecture":  {`"architectures": ["amd64"]`, `"architectures": ["x86_64"]`},
+		"architecture twice":    {`"architectures": ["amd64"]`, `"architectures": ["amd64", "amd64"]`},
 	}
 	for name, sub := range bad {
 		body := strings.Replace(goodManifest, sub[0], sub[1], 1)
@@ -208,6 +212,25 @@ func TestManifestValidation(t *testing.T) {
 		if err := loadOne(body); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
+	}
+}
+
+func TestArchitectures(t *testing.T) {
+	both := strings.Replace(goodManifest, `"architectures": ["amd64"]`, `"architectures": ["amd64", "arm64"]`, 1)
+	list, err := LoadFS(fstest.MapFS{"demo/manifest.json": {Data: []byte(both)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := list[0]
+	if !m.Supports("amd64") || !m.Supports("arm64") || m.Supports("arm") || m.Supports("") {
+		t.Errorf("supports: %v", m.Architectures)
+	}
+	one := Manifest{ID: "one", Architectures: []string{"amd64"}}
+	if got := strings.Join(Unsupported([]Manifest{m, one}, "arm64"), ","); got != "one" {
+		t.Errorf("unsupported on arm64: %q", got)
+	}
+	if got := Unsupported([]Manifest{m, one}, "amd64"); len(got) != 0 {
+		t.Errorf("unsupported on amd64: %v", got)
 	}
 }
 

@@ -14,6 +14,7 @@
 
   "binary": "opencode",
   "runtime": "binary",
+  "architectures": ["amd64"],
   "tools": ["ripgrep"],
 
   "env": {

@@ -100,6 +100,23 @@ func TailFile(file string, n int64) ([]byte, error) {
 	return data, nil
 }
 
+// TailLog reads at most the last n bytes of a gateway log, taking older
+// lines from the rotated file (file+".1") when the current one is shorter,
+// oldest first. It fails only when neither file can be read.
+func TailLog(file string, n int64) ([]byte, error) {
+	cur, err := TailFile(file, n)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	if rest := n - int64(len(cur)); rest > 0 {
+		old, oldErr := TailFile(file+".1", rest)
+		if oldErr == nil {
+			return append(old, cur...), nil
+		}
+	}
+	return cur, err
+}
+
 // LogFileFor is the gateway log in a box's state folder.
 func LogFileFor(stateDir string) string {
 	return filepath.Join(Plan{StateDir: stateDir}.LogDir(), "gateway.log")

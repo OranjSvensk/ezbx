@@ -18,22 +18,23 @@ import (
 
 // Answers are the settings init writes to ezbx.toml.
 type Answers struct {
-	Box       string
-	Workspace string // full path
-	Memory    string
-	CPUs      float64
-	PIDs      int
-	Network   string
-	Allow     []string
-	Harnesses []string
-	Tools     []string // tool ids and "pack:" names; nil when not set
-	Board     *config.Board
-	ReadOnly  []config.ReadOnly // read-only folders, as in ezbx.toml
-	Snapshots config.Snapshots  // kept as it is; init doesn't ask about it
-	Engine    config.Engine     // api, url, key_env, host
-	Models    map[string]config.Model
-	Log       *bool
-	Others    map[string]config.Box // the config's other boxes, written back unchanged
+	Box              string
+	Workspace        string // full path
+	Memory           string
+	CPUs             float64
+	PIDs             int
+	Network          string
+	Allow            []string
+	Harnesses        []string
+	Tools            []string // tool ids and "pack:" names; nil when not set
+	Board            *config.Board
+	ReadOnly         []config.ReadOnly // read-only folders, as in ezbx.toml
+	Snapshots        config.Snapshots  // kept as it is; init doesn't ask about it
+	Engine           config.Engine     // api, url, key_env, host
+	Models           map[string]config.Model
+	Log              *bool
+	MaxModelRequests int                   // gateway.max_model_requests; init doesn't ask about it
+	Others           map[string]config.Box // the config's other boxes, written back unchanged
 }
 
 // FromConfig turns an existing config with one box into answers, so running
@@ -48,7 +49,7 @@ func FromConfig(c *config.Config) Answers {
 // engine and model settings, and found is false. Every other box is kept in
 // Others, so writing the answers back never drops one.
 func FromConfigBox(c *config.Config, name string) (a Answers, found bool) {
-	a = Answers{Box: name, Network: config.DefaultNetwork, Engine: c.Engine, Models: maps.Clone(c.Models), Log: c.Gateway.Log}
+	a = Answers{Box: name, Network: config.DefaultNetwork, Engine: c.Engine, Models: maps.Clone(c.Models), Log: c.Gateway.Log, MaxModelRequests: c.Gateway.MaxModelRequests}
 	for _, n := range c.Names() {
 		if n == name {
 			continue
@@ -170,6 +171,9 @@ func ConfigText(a Answers, now time.Time) string {
 	}
 	log := a.Log == nil || *a.Log
 	w("\n[gateway]\nlog = %t   # keep a request log in the state folder\n", log)
+	if a.MaxModelRequests > 0 {
+		w("max_model_requests = %d   # model requests each box sends at once; the rest wait\n", a.MaxModelRequests)
+	}
 	return b.String()
 }
 

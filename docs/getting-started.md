@@ -24,6 +24,8 @@ The pilot is verified in CI on Ubuntu 24.04 and 26.04 `amd64` with local Docker 
 
 The pilot covers the local Docker context with user namespace remapping and rootless mode disabled. The [isolation results](isolation-test.md#native-linux-pilot) describe what CI verifies.
 
+On Ubuntu 24.04 `arm64`, the pilot covers Pi and OpenClaw, the harnesses whose pinned installs run on `arm64`. The other five pin x86-64 programs or wheels, and `ezbx build` and `ezbx doctor` refuse them on an `arm64` Docker engine with a message naming the harnesses that do run there.
+
 The pilot workflow runs a separate fixture for each of the seven harnesses on both Ubuntu versions. Each job checks that its harness can return a text completion through the gateway using its generated configuration. Run a fixture with `python3 scripts/test-runtime-events.py --harness opencode` from the source checkout. Add `--ezbx /path/to/ezbx` to test an extracted release binary. A fresh build can fetch pinned Docker and harness inputs.
 
 ---

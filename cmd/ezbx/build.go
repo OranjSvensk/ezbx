@@ -176,6 +176,13 @@ func rebuildImages(ctx context.Context, dirs paths.Dirs, stdout io.Writer, specs
 }
 
 func buildImagesWith(ctx context.Context, dirs paths.Dirs, stdout io.Writer, again bool, specs ...images.Spec) error {
+	arch, err := dockerArch(ctx)
+	if err != nil {
+		return err
+	}
+	if err := checkArch(arch, specs); err != nil {
+		return err
+	}
 	ir := imageRunner(stdout)
 	ir.NoCache = again
 	file := images.RecordFile(dirs.Config)

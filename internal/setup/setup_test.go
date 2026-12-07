@@ -296,9 +296,18 @@ func TestGatherKeepsExisting(t *testing.T) {
 	f := facts(t)
 	ws := filepath.Join(t.TempDir(), "ws")
 	c, err := config.Parse("version = 1\n[box.work]\nworkspace = '" + ws + "'\nmemory = '5g'\ncpus = 3\nnetwork = 'allow'\nallow = ['pypi.org']\nharnesses = ['pi']\n" +
-		"[engine]\napi = 'openai'\nurl = 'http://127.0.0.1:18080'\nhost = 'localhost:18080'\n[models.fake]\nreasoning = true\nmax_tokens = 4096\n[gateway]\nlog = false\n")
+		"[engine]\napi = 'openai'\nurl = 'http://127.0.0.1:18080'\nhost = 'localhost:18080'\n[models.fake]\nreasoning = true\nmax_tokens = 4096\n[gateway]\nlog = false\nmax_model_requests = 2\n")
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Rerunning init writes the config back from its answers, so a setting
+	// init doesn't ask about must survive the round trip.
+	again, err := config.Parse(ConfigText(FromConfig(c), time.Now()))
+	if err != nil || again.Gateway.MaxModelRequests != 2 || again.LogOn() {
+		t.Errorf("gateway settings after a rewrite: %+v %v", again.Gateway, err)
+	}
+	if text := ConfigText(Answers{Box: "x", Workspace: ws, Harnesses: []string{"pi"}}, time.Now()); strings.Contains(text, "max_model_requests") {
+		t.Errorf("an unset limit is written:\n%s", text)
 	}
 	f.Existing = c
 	p, _ := prompter("")

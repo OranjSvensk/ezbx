@@ -12,10 +12,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/OranjSvensk/ezbx/harnesses"
 	"github.com/OranjSvensk/ezbx/internal/config"
 	"github.com/OranjSvensk/ezbx/internal/detect"
 	"github.com/OranjSvensk/ezbx/internal/doctor"
 	"github.com/OranjSvensk/ezbx/internal/gateway"
+	"github.com/OranjSvensk/ezbx/internal/harness"
 )
 
 // runDoctor checks a box from the host and from inside its network.
@@ -68,6 +70,7 @@ func runDoctorChecks(args []string, stdout, stderr io.Writer, skipEngine bool) i
 		}
 	}
 	cfg.Images, cfg.ImagesNote = expectedImages(t)
+	cfg.HarnessArch = harnessArch(t)
 	cfg.ReadOnly, cfg.ReadOnlyNote = doctorReadOnly(t.dirs.Box(t.name))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -121,6 +124,26 @@ func expectedImages(t target) (map[string]doctor.Image, string) {
 		"gateway": {Tag: gw.Tag(), Inputs: gw.Inputs},
 		"box":     {Tag: bx.Tag(), Inputs: bx.Inputs},
 	}, ""
+}
+
+// harnessArch maps the box's harnesses to the architectures they run on,
+// or nil when the config doesn't name them.
+func harnessArch(t target) map[string][]string {
+	b := t.box()
+	if b == nil {
+		return nil
+	}
+	all, err := harness.LoadFS(harnesses.FS)
+	if err != nil {
+		return nil
+	}
+	out := map[string][]string{}
+	for _, id := range b.Harnesses {
+		if m, ok := harness.Find(all, id); ok {
+			out[id] = m.Architectures
+		}
+	}
+	return out
 }
 
 // runDoctorInside runs in the check container on the inside network and
