@@ -182,7 +182,7 @@ The fake engine ran with `--key-env --key-on-models`, so its model list answered
 - With an admin shell left running, a second `ezbx admin shell` and `ezbx reset` both said one was open and gave `docker stop ezbx-vt-admin`, which removed it.
 - Every new check was mutation-checked (9 of 9 caught).
 
-Not covered: a real engine started with a key, and Linux, where the gateway's user may not be able to read a key file only you can read (the admin token has the same open question).
+Not covered: a real engine started with a key, and Linux, where the gateway's user may not be able to read a key file only you can read (the admin token has the same open question). (Both covered since, for native Docker Engine: see [a real model server with a key on native Linux](#a-real-model-server-with-a-key-on-native-linux-2026-12-08).)
 
 ### OpenCode, the second harness (2026-11-22)
 
@@ -319,6 +319,24 @@ The [v0.8.0 pilot run](https://github.com/OranjSvensk/ezbx/actions/runs/47729489
 The [arm64 pilot run](https://github.com/OranjSvensk/ezbx/actions/runs/48127990303) for `v0.9.0` passed all twenty-one jobs: the fourteen `amd64` jobs, and all seven harnesses on Ubuntu 24.04 `arm64` (`aarch64`, Docker Engine 28.0.4). Claude Code, Codex CLI, Hermes Agent, oh-my-pi and OpenCode ran on `arm64` for the first time, each installed from the same lockfile as on `amd64`, and each returned the fake engine's text reply on its expected gateway route (Claude Code through `/v1/messages`, Codex CLI through `/v1/responses`, Hermes Agent through `/v1/chat/completions`). The refusal of a harness pinned for another architecture is now covered by a unit test, since no shipped harness is pinned for one architecture only.
 
 The jobs used temporary workspaces writable by the container agent. See [native Linux setup](getting-started.md#native-linux-pilot) for the verified setup and its limits.
+
+## A real model server with a key on native Linux (2026-12-08)
+
+The pilot's model server is ezbx's fake engine. This run used a real one that refuses requests without its key, on Linux with local Docker Engine 29.9.3 (rootless mode and user namespace remapping off):
+
+- llama.cpp's server (`ghcr.io/ggml-org/llama.cpp:server`, build 13043) with `--api-key`, serving SmolLM2-135M-Instruct (`Q4_K_M` GGUF, SHA-256 `2e8040ce...c68c2d`) on the Docker bridge address. Without the key, or with a wrong one, it answered `401`.
+- ezbx ran as an ordinary account (uid 30033, so not the agent's 1000), with the key only in the environment variable that `[engine] key_env` names. The box had Pi and `network = "off"`.
+
+Results:
+
+- `ezbx start` checked the server with the key, then wrote `state/<box>/engine-key` owned by that account with mode `600`. The gateway ran as the same account (`30033:30033`), so it read both the key file and the admin token, which are mounted read-only and readable by no one else. The key appeared nowhere in `docker inspect` of the gateway or the box.
+- `ezbx doctor` passed 27 of 27, including the one-token chat through the gateway. Pi, asked from the box with `ezbx exec`, got the model's reply. The gateway added the key to every request; the box never had it.
+- `ezbx stop` and `ezbx destroy` both removed the key file.
+- A wrong key stopped `start` with "The server at ... refused the key in LLAMA_KEY: check that it is the right key (asked with the OpenAI-compatible API)", and the key was not in any output. An unset or empty variable, and a server that wants a key when `key_env` is missing, each stopped `start` with a message naming the fix.
+- **Found and fixed:** a key ending in a line break (as `echo` or a text editor leaves it) failed the start-up check with "Nothing answered", because that check sent the variable's value unchanged while the key file was cleaned. Every place that reads `key_env` now cleans the key the same way (`box.KeyFromEnv`), and a refused key no longer reads as "Nothing answered".
+- **Noted:** `ezbx exec` passes standard input through (runtime contract), and `pi -p` waits for standard input to end before it answers. Run with standard input left open, it waited until `--timeout`; with `</dev/null`, it answered in under a second. The pilot runs commands with standard input closed.
+
+Not covered: Docker Desktop for Linux, where the gateway runs as its image's user rather than yours, and Docker with SELinux enforcing (Fedora, RHEL), where mounting ezbx's private files into the gateway may need SELinux labels that ezbx doesn't set.
 
 ## Board route acceptance
 

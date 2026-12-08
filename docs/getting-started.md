@@ -22,7 +22,7 @@ The pilot is verified in CI on Ubuntu 24.04 and 26.04 `amd64` with local Docker 
 - Bind the model server to an address that both the host and the Docker bridge can reach. Use that address for `[engine].url` or pass it to `ezbx init --url`. Use the bridge-facing address on native Linux.
 - For a model-free box, use `network = "airgap"`. With the box configured, run `ezbx build --box NAME` and `ezbx start --box NAME --doctor`. The [runtime contract](runtime-contract.md) describes engine-free startup.
 
-The pilot covers the local Docker context with user namespace remapping and rootless mode disabled. The [isolation results](isolation-test.md#native-linux-pilot) describe what CI verifies.
+The pilot covers the local Docker context with user namespace remapping and rootless mode disabled. The [isolation results](isolation-test.md#native-linux-pilot) describe what CI verifies. A model server that needs a key works there too: the gateway runs as your account, so it can read the key file only you can read ([a real server, tested](isolation-test.md#a-real-model-server-with-a-key-on-native-linux-2026-12-08)). Not verified yet: Docker Desktop for Linux, and Docker with SELinux enforcing (Fedora, RHEL).
 
 On Ubuntu 24.04 `arm64`, the pilot covers all seven harnesses too: each pins its `amd64` and `arm64` builds side by side, and the build installs the one for the Docker engine's CPU.
 
