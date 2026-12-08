@@ -9,5 +9,5 @@ import "embed"
 // Source holds every file the images are built from. Files whose names start
 // with a dot or an underscore are left out, as go:embed always does.
 //
-//go:embed go.mod go.sum source.go cmd internal providers harnesses catalog docker
+//go:embed go.mod source.go cmd internal providers harnesses catalog docker
 var Source embed.FS

@@ -104,8 +104,8 @@ func TestSourceHoldsNoIgnoredFiles(t *testing.T) {
 // never be stored in an image: only RUN steps that mount it as a secret may
 // mention it or the variables that point tools at it, and a bundle such a
 // step writes (a joined bundle, apt's HTTPS sources) must be removed in
-// the same step. Both images must still take
-// it, so their downloads work behind such a proxy.
+// the same step. The box image must still take it, so its downloads work
+// behind such a proxy; the gateway and probe images download nothing.
 func TestDockerfilesKeepTheExtraCAOut(t *testing.T) {
 	const mount = "--mount=type=secret,id=ezbx_extra_ca"
 	tmpPath := regexp.MustCompile(`/tmp/ezbx-[a-z.]+`)
@@ -152,7 +152,7 @@ func TestDockerfilesKeepTheExtraCAOut(t *testing.T) {
 				}
 			}
 		}
-		if mounted == 0 {
+		if mounted == 0 && name == "docker/box.Dockerfile" {
 			t.Errorf("%s: no download step takes the extra CA", name)
 		}
 	}

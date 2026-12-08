@@ -6,9 +6,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/BurntSushi/toml"
 	"github.com/OranjSvensk/ezbx/harnesses"
 	"github.com/OranjSvensk/ezbx/internal/detect"
+	"github.com/OranjSvensk/ezbx/internal/format"
 )
 
 func TestEmbeddedManifestsLoad(t *testing.T) {
@@ -56,8 +56,7 @@ func TestRenderAllEmbeddedHarnesses(t *testing.T) {
 					t.Errorf("%s (%s): invalid JSON: %v\n%s", m.ID, f.Path, err, text)
 				}
 			case "toml":
-				var parsed map[string]any
-				if _, err := toml.Decode(text, &parsed); err != nil {
+				if _, err := format.ParseTOML(f.Data); err != nil {
 					t.Errorf("%s (%s): invalid TOML: %v\n%s", m.ID, f.Path, err, text)
 				}
 			case "yaml":
@@ -91,7 +90,7 @@ func TestRenderAllEmbeddedHarnesses(t *testing.T) {
 			EnvKey  string `toml:"env_key"`
 		} `toml:"model_providers"`
 	}
-	if _, err := toml.Decode(string(xfiles[0].Data), &xcfg); err != nil {
+	if _, err := format.DecodeTOML(xfiles[0].Data, &xcfg); err != nil {
 		t.Fatal(err)
 	}
 	if xcfg.Model != "small-model" || xcfg.ModelProvider != "ezbx" || xcfg.ModelProviders["ezbx"].BaseURL != "http://gateway:8000/v1" || xcfg.ModelProviders["ezbx"].WireAPI != "responses" {

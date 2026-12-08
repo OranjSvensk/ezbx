@@ -16,8 +16,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/BurntSushi/toml"
-
+	"github.com/OranjSvensk/ezbx/internal/format"
 	"github.com/OranjSvensk/ezbx/internal/paths"
 	"github.com/OranjSvensk/ezbx/internal/readonly"
 )
@@ -138,15 +137,11 @@ func Load(path string) (*Config, error) {
 // Parse reads and checks a config from text.
 func Parse(text string) (*Config, error) {
 	c := &Config{}
-	md, err := toml.Decode(text, c)
+	bad, err := format.DecodeTOML([]byte(text), c)
 	if err != nil {
-		var pe toml.ParseError
-		if errors.As(err, &pe) {
-			return nil, fmt.Errorf("line %d: %s", pe.Position.Line, pe.Message)
-		}
-		return nil, err
+		return nil, err // a ParseError already reads "line N: ..."
 	}
-	if bad := md.Undecoded(); len(bad) > 0 {
+	if len(bad) > 0 {
 		var keys []string
 		for _, k := range bad {
 			if len(k) >= 2 && k[0] == "engine" && (k[1] == "use" || len(k) > 2) {
