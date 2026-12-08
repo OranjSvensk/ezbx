@@ -1,8 +1,9 @@
 {
   "name": "ezbx-harness-opencode",
   "private": true,
-  "description": "OpenCode's prebuilt Linux x64 program for the ezbx box image. The baseline build runs on every x64 CPU, with or without AVX2.",
-  "dependencies": {
-    "@opencode/cli-linux-x64-baseline": "2.3.2"
+  "description": "OpenCode's prebuilt Linux programs for the ezbx box image. npm installs only the one for the build's CPU: the x64 baseline build (runs on every x64 CPU, with or without AVX2) or the arm64 build.",
+  "optionalDependencies": {
+    "@opencode/cli-linux-x64-baseline": "2.3.2",
+    "@opencode/cli-linux-arm64": "2.3.2"
   }
 }

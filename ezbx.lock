@@ -20,11 +20,11 @@ NODE_IMAGE = "node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2
 
 [harnesses.claude]
 type = "npm"
-package = "@anthropic-ai/claude-code-linux-x64"
+package = "@anthropic-ai/claude-code"
 version = "2.1.330"
 verified = "verified"
 lockfile = "harnesses/claude/package-lock.json"
-lockfile_sha256 = "83bfe9050786600865c7ba5a0b9261b511eb6fb2d90c14ef71777659d581329e"
+lockfile_sha256 = "7e3b64fe02cef5f8877adacf9dc2aa07c19b9a1cec82c52a7dffaad6b7b8eb10"
 tools = ["ripgrep"]
 
 [harnesses.codex]
@@ -33,7 +33,7 @@ package = "@openai/codex"
 version = "0.171.0"
 verified = "verified"
 lockfile = "harnesses/codex/package-lock.json"
-lockfile_sha256 = "4e1dd52662063e63caa3b6a8fd59829d90ddc30b23bb38b4695704ef6436ba33"
+lockfile_sha256 = "a606253031058a7f1a347a13bc7474ee9ec69accb029abdde914667bc5ac3c81"
 tools = ["ripgrep"]
 
 [harnesses.hermes]
@@ -42,7 +42,7 @@ package = "hermes-agent"
 version = "0.19.0"
 verified = "verified"
 lockfile = "harnesses/hermes/requirements.lock"
-lockfile_sha256 = "5c106b8cf05292f19902b9c01d1c996eca7169a8bfb24d30ed5e48de548e0f96"
+lockfile_sha256 = "db66a1661e69fd4c21f03cb0204c199855e5ab81900af94389c026a6106a2568"
 tools = ["python3", "ripgrep"]
 
 [harnesses.omp]
@@ -51,7 +51,7 @@ package = "@oh-my-pi/pi-coding-agent"
 version = "19.1.0"
 verified = "verified"
 lockfile = "harnesses/omp/package-lock.json"
-lockfile_sha256 = "2f7098b539640dfed28082193abadaf940b18362fb74a3a13d54ab54c0cdd33a"
+lockfile_sha256 = "393c9fe2470672c1ffd4b23079993ffdeb52742a78f5a8cf36ce28ff7c5589c1"
 tools = ["fd", "ripgrep"]
 
 [harnesses.openclaw]
@@ -65,11 +65,11 @@ tools = ["ripgrep"]
 
 [harnesses.opencode]
 type = "npm"
-package = "@opencode/cli-linux-x64-baseline"
+package = "@opencode/cli"
 version = "2.3.2"
 verified = "verified"
 lockfile = "harnesses/opencode/package-lock.json"
-lockfile_sha256 = "578811922d1e91a5cd65eca295cf4fce4bab48782d2718a9d52909d5e90a8649"
+lockfile_sha256 = "74816ed8fe5196c08b07f5ba91146ebd0bbc08aa85d2dbe5b9d7b111605e45b2"
 tools = ["ripgrep"]
 
 [harnesses.pi]
