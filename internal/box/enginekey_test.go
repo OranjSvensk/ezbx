@@ -208,3 +208,29 @@ func TestUpOnRunningBoxKeepsKey(t *testing.T) {
 		t.Errorf("the running gateway's key was changed: %q", data)
 	}
 }
+
+// KeyFromEnv cleans the variable's value as the key file does, so the
+// start-up check and the gateway send the same key.
+func TestKeyFromEnv(t *testing.T) {
+	env := map[string]string{
+		"LF": "kv-docs-example\n", "CRLF": "kv-docs-example\r\n", "PLAIN": "kv-docs-example",
+		"EMPTY": "", "CTRL": "kv-docs\x01example", "TAB": "kv-docs\texample",
+	}
+	getenv := func(k string) string { return env[k] }
+	for _, name := range []string{"LF", "CRLF", "PLAIN"} {
+		if got, err := KeyFromEnv(name, getenv); err != nil || got != "kv-docs-example" {
+			t.Errorf("%s: %q %v", name, got, err)
+		}
+	}
+	for name, want := range map[string]string{
+		"EMPTY": "engine.key_env names EMPTY, but that environment variable is empty or not set",
+		"UNSET": "engine.key_env names UNSET, but that environment variable is empty or not set",
+		"CTRL":  "engine.key_env names CTRL, but it can't hold a working key",
+		"TAB":   "engine.key_env names TAB, but it can't hold a working key",
+	} {
+		_, err := KeyFromEnv(name, getenv)
+		if err == nil || !strings.HasPrefix(err.Error(), want) || strings.Contains(err.Error(), "kv-docs") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

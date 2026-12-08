@@ -383,9 +383,9 @@ func chooseEngine(ctx context.Context, cfg *config.Config) (detect.Engine, error
 	if e.KeyEnv != "" {
 		// Checked before anything is contacted, so a missing key is never a
 		// confusing "not found".
-		k := os.Getenv(e.KeyEnv)
-		if k == "" {
-			return detect.Engine{}, fmt.Errorf("engine.key_env names %s, but that environment variable is empty or not set", e.KeyEnv)
+		k, err := box.KeyFromEnv(e.KeyEnv, os.Getenv)
+		if err != nil {
+			return detect.Engine{}, err
 		}
 		keys[e.URL] = k // sent to this address only (see detect.Keys)
 	}
@@ -393,14 +393,15 @@ func chooseEngine(ctx context.Context, cfg *config.Config) (detect.Engine, error
 	if len(res.Engines) == 1 {
 		return res.Engines[0], nil
 	}
-	what := "Nothing answered at " + e.URL + " with an OpenAI- or Anthropic-compatible API"
+	api := "an OpenAI- or Anthropic-compatible API"
 	if e.API != config.DefaultAPI {
-		what = "Nothing answered at " + e.URL + " with the " + kinds[0].Name
+		api = "the " + kinds[0].Name
 	}
+	// The server answered, but refused: say so, not "nothing answered".
 	if why := refusedHint(res.Refused, e.KeyEnv); why != "" {
-		return detect.Engine{}, errors.New(what + ". " + why)
+		return detect.Engine{}, errors.New(why + " (asked with " + api + ")")
 	}
-	return detect.Engine{}, errors.New(what + ". Start the server (and load a model), then try again. If it moved, change url under [engine] in ezbx.toml, or use ezbx engine use --url ADDRESS on a running box")
+	return detect.Engine{}, errors.New("Nothing answered at " + e.URL + " with " + api + ". Start the server (and load a model), then try again. If it moved, change url under [engine] in ezbx.toml, or use ezbx engine use --url ADDRESS on a running box")
 }
 
 // refusedHint explains an address that answered 401 or 403. keyEnv names

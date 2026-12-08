@@ -50,6 +50,22 @@ func CleanKey(s string) (string, error) {
 	return s, nil
 }
 
+// KeyFromEnv reads the key from the environment variable that key_env
+// names and cleans it as CleanKey does, so a key copied with a trailing line
+// break works everywhere it is used. getenv is os.Getenv outside tests. Its
+// errors name the variable, never the key.
+func KeyFromEnv(name string, getenv func(string) string) (string, error) {
+	v := getenv(name)
+	if v == "" {
+		return "", fmt.Errorf("engine.key_env names %s, but that environment variable is empty or not set", name)
+	}
+	key, err := CleanKey(v)
+	if err != nil {
+		return "", fmt.Errorf("engine.key_env names %s, but it can't hold a working key: %w", name, err)
+	}
+	return key, nil
+}
+
 // WriteKeyFile checks the key and writes it to file, readable only by this
 // user. It writes a temporary file in the same folder and moves it into
 // place, so the file is never seen half written.
