@@ -137,6 +137,18 @@ new_repo
 echo hi > a.txt && git add -A && git -c user.email="someone${AT}gmail.com" commit -qm one
 expect blocked --history "real email as commit author"
 
+new_repo
+echo hi > a.txt && git add -A && GIT_COMMITTER_NAME=GitHub GIT_COMMITTER_EMAIL="noreply${AT}github.com" git commit -qm "Merge pull request"
+expect passes --history "GitHub's own merge identity"
+
+new_repo
+echo hi > a.txt && git add -A && GIT_COMMITTER_EMAIL="someone${AT}github.com" git commit -qm one
+expect blocked --history "other github.com address as committer"
+
+new_repo
+echo hi > a.txt && git add -A && GIT_COMMITTER_EMAIL="xnoreply${AT}github.com" git commit -qm one
+expect blocked --history "look-alike of GitHub's merge identity"
+
 # Things that look similar but are fine.
 new_repo
 cat > fine.txt <<EOF
