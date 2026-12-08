@@ -164,7 +164,7 @@ func runCreate(args []string, stdout, stderr io.Writer) int {
 	}
 	text := setup.ConfigText(res.Answers, time.Now())
 	if _, err := config.Parse(text); err != nil {
-		return fail(fmt.Errorf("internal error: the config ezbx create would write doesn't load: %w", err))
+		return fail(fmt.Errorf("internal error: the config ezbx create would write doesn't load: %v", err))
 	}
 	if err := writeConfig(cfgFile, text); err != nil {
 		return fail(err)

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -278,5 +279,27 @@ func TestDefaultModel(t *testing.T) {
 		if _, err := Parse(base + "default_model = " + bad + "\n"); err == nil || !strings.Contains(err.Error(), "engine.default_model") {
 			t.Errorf("%s: %v", bad, err)
 		}
+	}
+}
+
+// Every refusal of a config is an InvalidError (config_invalid in the
+// runtime contract), whatever the reason.
+func TestRefusalsAreInvalidErrors(t *testing.T) {
+	for name, text := range map[string]string{
+		"syntax":  "version = \n",
+		"unknown": "version = 1\nverison = 2\n",
+		"engine":  "version = 1\n[engine.use]\nx = 1\n",
+		"check":   "version = 1\n[box.BAD]\nworkspace = '/w'\n",
+	} {
+		_, err := Parse(text)
+		var ie *InvalidError
+		if !errors.As(err, &ie) {
+			t.Errorf("%s: %T %v", name, err, err)
+		}
+	}
+	_, err := Load(filepath.Join(t.TempDir(), "missing.toml"))
+	var ie *InvalidError
+	if !errors.As(err, &ie) || !strings.Contains(err.Error(), "no config file") {
+		t.Errorf("missing file: %T %v", err, err)
 	}
 }

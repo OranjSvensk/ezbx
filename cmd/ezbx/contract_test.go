@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -161,7 +164,7 @@ func TestVersionJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !v.OK || v.ContractVersion != 1 || v.Version == "" || strings.HasPrefix(v.Version, "v") || !strings.Contains(v.Platform, "/") ||
-		strings.Join(v.Features, ",") != "board-route,events-jsonl,gateway-events-jsonl,gateway-queue,lifecycle-v1,net-four-modes,readonly-masks,status-v1" {
+		strings.Join(v.Features, ",") != "board-route,error-codes-v2,events-jsonl,gateway-events-jsonl,gateway-queue,lifecycle-v1,net-four-modes,readonly-masks,status-v1" {
 		t.Errorf("%+v", v)
 	}
 	for _, args := range [][]string{{"version"}, {"--version"}, {"-v"}} {
@@ -180,5 +183,34 @@ func TestStatusUsageJSON(t *testing.T) {
 	var out, errOut bytes.Buffer
 	if code := run([]string{"status", "--json", "extra"}, &out, &errOut); code != 2 || !strings.Contains(out.String(), `"code":"invalid_args"`) {
 		t.Errorf("%d %s / %s", code, out.String(), errOut.String())
+	}
+}
+
+// The contract document and the code must agree: the error table lists
+// exactly the codes ezbx gives, in order, and the version example lists
+// exactly its features. A new code or feature means updating both.
+func TestContractDocMatchesCode(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "docs", "runtime-contract.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := string(data)
+	table := doc[strings.Index(doc, "| Code | Meaning |"):]
+	table = table[:strings.Index(table, "\n\n")]
+	var codes []string
+	for _, line := range strings.Split(table, "\n")[2:] {
+		if m := regexp.MustCompile("^\\| `([a-z_]+)` \\|").FindStringSubmatch(line); m != nil {
+			codes = append(codes, m[1])
+		}
+	}
+	if got, want := strings.Join(codes, ","), strings.Join(contractCodes, ","); got != want {
+		t.Errorf("the error table lists\n  %s\nbut ezbx gives\n  %s", got, want)
+	}
+	m := regexp.MustCompile(`"features": \[([^\]]*)\]`).FindStringSubmatch(doc)
+	if m == nil {
+		t.Fatal("no features example in the contract")
+	}
+	if got, want := strings.ReplaceAll(strings.ReplaceAll(m[1], `"`, ""), " ", ""), strings.Join(features, ","); got != want {
+		t.Errorf("the version example lists features\n  %s\nbut ezbx has\n  %s", got, want)
 	}
 }

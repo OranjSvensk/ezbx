@@ -150,7 +150,7 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 
 	text := setup.ConfigText(res.Answers, time.Now())
 	if _, err := config.Parse(text); err != nil {
-		return report(stderr, fmt.Errorf("internal error: the config init would write doesn't load: %w", err))
+		return report(stderr, fmt.Errorf("internal error: the config init would write doesn't load: %v", err))
 	}
 	gw, bx, err := imageSpecs(res.Answers.Tools, res.Answers.Harnesses)
 	if err != nil {

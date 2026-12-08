@@ -123,19 +123,35 @@ func Load(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, fmt.Errorf("no config file at %s. Copy ezbx.toml.example there and edit it", path)
+			return nil, &InvalidError{Err: fmt.Errorf("no config file at %s. Copy ezbx.toml.example there and edit it", path)}
 		}
-		return nil, err
+		return nil, &InvalidError{Err: err}
 	}
 	c, err := Parse(string(data))
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, &InvalidError{Err: fmt.Errorf("%s: %w", path, err)}
 	}
 	return c, nil
 }
 
+// InvalidError means ezbx.toml can't be used as it is: it is missing,
+// unreadable, not valid TOML, or has a setting ezbx refuses. The runtime
+// contract reports it as config_invalid.
+type InvalidError struct{ Err error }
+
+func (e *InvalidError) Error() string { return e.Err.Error() }
+func (e *InvalidError) Unwrap() error { return e.Err }
+
 // Parse reads and checks a config from text.
 func Parse(text string) (*Config, error) {
+	c, err := parse(text)
+	if err != nil {
+		return nil, &InvalidError{Err: err}
+	}
+	return c, nil
+}
+
+func parse(text string) (*Config, error) {
 	c := &Config{}
 	bad, err := format.DecodeTOML([]byte(text), c)
 	if err != nil {
