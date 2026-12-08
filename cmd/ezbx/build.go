@@ -64,7 +64,7 @@ func imageSpecs(chosen, harnessIDs []string) (gw, bx images.Spec, err error) {
 func planImage(s images.Spec) box.Image { return box.Image{Tag: s.Tag(), Inputs: s.Inputs} }
 
 func imageRunner(stdout io.Writer) *images.Runner {
-	return &images.Runner{Docker: dockerIn, Stream: dockerStream(stdout), Out: stdout}
+	return &images.Runner{Docker: dockerIn, Stream: dockerStream(stdout), Out: stdout, ExtraCA: os.Getenv(images.ExtraCAEnv)}
 }
 
 // runBuild builds the images the config needs, if they aren't built yet,

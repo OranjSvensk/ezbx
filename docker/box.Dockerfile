@@ -43,13 +43,25 @@ RUN if ls */requirements.lock >/dev/null 2>&1; then \
       && apt-get install -y --no-install-recommends ca-certificates python3 python3-pip \
       && rm -rf /var/lib/apt/lists/*; \
     fi
+# Behind a proxy that signs HTTPS with its own authority, ezbx build hands
+# that authority in as a build secret (EZBX_BUILD_CA, docs/build.md), for
+# npm (NODE_EXTRA_CA_CERTS) and pip (PIP_CERT, joined to the system bundle).
+# A secret mount is never stored in a layer, this stage's /tmp is not copied
+# into the final image, and the joined bundle is removed anyway.
 USER node
-RUN test -n "$HARNESS_COMMANDS" \
+RUN --mount=type=secret,id=ezbx_extra_ca,mode=0444 \
+    ca=/run/secrets/ezbx_extra_ca; \
+    if [ -s "$ca" ]; then \
+      { cat /etc/ssl/certs/ca-certificates.crt 2>/dev/null; cat "$ca"; } > /tmp/ezbx-ca.pem \
+      && export NODE_EXTRA_CA_CERTS="$ca" PIP_CERT=/tmp/ezbx-ca.pem; \
+    fi \
+ && test -n "$HARNESS_COMMANDS" \
  && for h in $HARNESS_COMMANDS; do \
       id="${h%%=*}"; cmd="${h#*=}"; \
       (cd "$id" && sh install.sh) || exit 1; \
       "$id/bin/$cmd" --version >/dev/null || { echo "harness $id: $id/bin/$cmd --version failed" >&2; exit 1; }; \
-    done
+    done \
+ && rm -f /tmp/ezbx-ca.pem
 
 FROM base
 # The chosen tools, as Debian package names, the commands they must provide

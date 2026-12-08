@@ -99,3 +99,51 @@ func TestSourceHoldsNoIgnoredFiles(t *testing.T) {
 	}
 	t.Errorf("git-ignored files are carried inside the program:\n%s", out)
 }
+
+// The extra CA that ezbx build can hand to a build (EZBX_BUILD_CA) must
+// never be stored in an image: only RUN steps that mount it as a secret may
+// mention it or the variables that point tools at it, and a bundle such a
+// step writes must be removed in the same step. Both images must still take
+// it, so their downloads work behind such a proxy.
+func TestDockerfilesKeepTheExtraCAOut(t *testing.T) {
+	const mount = "--mount=type=secret,id=ezbx_extra_ca"
+	mentions := regexp.MustCompile(`ezbx_extra_ca|ezbx-ca\.pem|SSL_CERT_FILE|SSL_CERT_DIR|NODE_EXTRA_CA_CERTS|PIP_CERT|REQUESTS_CA_BUNDLE`)
+	for _, name := range []string{"docker/gateway.Dockerfile", "docker/box.Dockerfile"} {
+		data, err := fs.ReadFile(Source, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Join continued lines into whole instructions, leaving comments out.
+		var steps []string
+		cur := ""
+		for _, line := range strings.Split(string(data), "\n") {
+			trimmed := strings.TrimSpace(line)
+			if cur == "" && (trimmed == "" || strings.HasPrefix(trimmed, "#")) {
+				continue
+			}
+			if body, more := strings.CutSuffix(trimmed, "\\"); more {
+				cur += body + " "
+				continue
+			}
+			steps = append(steps, cur+trimmed)
+			cur = ""
+		}
+		mounted := 0
+		for _, step := range steps {
+			if !mentions.MatchString(step) {
+				continue
+			}
+			if !strings.HasPrefix(step, "RUN "+mount) {
+				t.Errorf("%s: only a RUN that mounts the extra CA as a secret may mention it: %s", name, step)
+				continue
+			}
+			mounted++
+			if strings.Contains(step, "> /tmp/ezbx-ca.pem") && !strings.HasSuffix(strings.TrimSpace(step), "rm -f /tmp/ezbx-ca.pem") {
+				t.Errorf("%s: a step that writes /tmp/ezbx-ca.pem must remove it at its end: %s", name, step)
+			}
+		}
+		if mounted == 0 {
+			t.Errorf("%s: no download step takes the extra CA", name)
+		}
+	}
+}
