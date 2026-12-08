@@ -68,11 +68,10 @@ Before `1.0.0`, the focus is the ezbx runtime, platform support, and reliability
 
 **v0.9.0**
 
-- All seven harnesses on `arm64`: each lockfile pins the `amd64` and `arm64` builds side by side, and the install picks the one for the build's CPU. Done on `main` and verified in the `arm64` CI pilot; it ships in `v0.9.0`. The macOS pilot needs this.
+- All seven harnesses on `arm64`: each lockfile pins the `amd64` and `arm64` builds side by side, and the install picks the one for the build's CPU. Done on `main` and verified in the `arm64` CI pilot; it ships in `v0.9.0`.
 
 **v1.0.0**
 
-- The macOS pilot: run and verify ezbx on macOS, which is experimental today.
 - A Winget package for Windows, beside Scoop.
 - Model server keys on native Linux: confirm the gateway can read a key file and the admin token that only you can read, and test a real model server started with a key ([open question](docs/isolation-test.md)).
 - A stable runtime contract: `contractVersion` 1 carries into `1.x`, and the pinning advice for programs that drive ezbx moves from `<1.0.0` to `<2.0.0` ([docs/runtime-contract.md](docs/runtime-contract.md)).
@@ -80,6 +79,7 @@ Before `1.0.0`, the focus is the ezbx runtime, platform support, and reliability
 
 **After 1.0.0**
 
+- The macOS pilot: run and verify ezbx on a Mac with Docker Desktop. It moved past `1.0.0` because GitHub's Apple Silicon runners can't run Docker, so it needs testing on a real Mac. macOS stays experimental until then; the `arm64` harness builds it needs are done.
 - Cloud API keys through the gateway, kept out of the box like local keys.
 - More built-in harnesses, and registering your own.
 - A tray or GUI front end, other container runtimes, and a tool-calling self-test for models.
