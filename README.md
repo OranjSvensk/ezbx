@@ -95,7 +95,7 @@ A container is a strong boundary but not a perfect one. It shares a kernel with 
 
 ## Contributing and security
 
-I’m starting a new job, so I’ll have less time for ezbx for a while. The project is still under active development. I’ll publish contribution guidelines and set up a pull request review process in the near future.
+Contributions are welcome. For anything beyond a small fix, please open an issue first so we can agree on the approach. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, the checks to run, the commit style and the DCO sign-off (`git commit -s`). Every pull request needs passing checks and my review, and I work on ezbx alongside a job, so a review can take a few days.
 
 To report a security problem, see [SECURITY.md](SECURITY.md).
 
