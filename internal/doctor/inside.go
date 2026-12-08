@@ -51,8 +51,10 @@ var completionWait = 2 * time.Minute
 
 // tinyCompletion asks for one token through the gateway. Taking too long is
 // a warning, not a failure: the model list already came back, so the route
-// works, and a cold model can simply be slow.
-func tinyCompletion(ctx context.Context, base, model string, wait time.Duration) (Status, string, string) {
+// works, and a cold model can simply be slow. The reply must carry the
+// gateway's stamps for the model asked for and, when engine is set, for the
+// expected engine, so the chat path is proven end to end like the model list.
+func tinyCompletion(ctx context.Context, base, model, engine string, wait time.Duration) (Status, string, string) {
 	client := &http.Client{Timeout: wait, Transport: &http.Transport{Proxy: nil}}
 	body, _ := json.Marshal(map[string]any{"model": model, "max_tokens": 1, "messages": []map[string]string{{"role": "user", "content": "Hi"}}})
 	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, base+"/v1/chat/completions", bytes.NewReader(body))
@@ -74,6 +76,9 @@ func tinyCompletion(ctx context.Context, base, model string, wait time.Duration)
 		return Fail, fmt.Sprintf("status %d", resp.StatusCode), "The engine refused a chat request. Check its own log."
 	case resp.Header.Get("X-Ezbx-Model") != model:
 		return Fail, fmt.Sprintf("reply names model %q, expected %q", resp.Header.Get("X-Ezbx-Model"), model), ""
+	case engine != "" && resp.Header.Get("X-Ezbx-Engine") != engine:
+		return Fail, fmt.Sprintf("answered by engine %q, expected %q", resp.Header.Get("X-Ezbx-Engine"), engine),
+			"Something other than the gateway answered, or it forwards to the wrong engine."
 	}
 	return Pass, fmt.Sprintf("answered in %d ms", time.Since(start).Milliseconds()), ""
 }
@@ -149,7 +154,7 @@ func RunInside(ctx context.Context, cfg InsideConfig) Report {
 	case model == "":
 		r.add(g, "a tiny completion", Skip, "no model to ask", "")
 	default:
-		s, detail, fix := tinyCompletion(ctx, "http://"+cfg.Gateway, model, completionWait)
+		s, detail, fix := tinyCompletion(ctx, "http://"+cfg.Gateway, model, cfg.Engine, completionWait)
 		r.add(g, "a tiny completion", s, detail, fix)
 	}
 
