@@ -1,8 +1,9 @@
 {
   "name": "ezbx-harness-codex",
   "private": true,
-  "description": "OpenAI Codex CLI's prebuilt Linux x64 musl program for the ezbx box image.",
-  "dependencies": {
-    "@openai/codex": "0.171.0-linux-x64"
+  "description": "OpenAI Codex CLI's prebuilt Linux musl programs for the ezbx box image. Both are versions of @openai/codex, so they are installed under aliases; npm installs only the one for the build's CPU (x64 or arm64).",
+  "optionalDependencies": {
+    "codex-linux-x64": "npm:@openai/codex@0.171.0-linux-x64",
+    "codex-linux-arm64": "npm:@openai/codex@0.171.0-linux-arm64"
   }
 }

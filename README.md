@@ -9,7 +9,7 @@
 
 ezbx is a one-command setup for running AI coding and agent tools inside a sandboxed container, while the model itself keeps running on your own machine.
 
-> **Status: early release (`v0.8.0`).** All seven harnesses (Pi, OpenCode, oh-my-pi, Codex CLI, Claude Code, Hermes Agent and OpenClaw) are verified end to end on Windows 11 with Docker Desktop and a local model server. The native Linux pilot verifies text completions for all seven on Ubuntu 24.04 and 26.04 `amd64`, and for Pi and OpenClaw on Ubuntu 24.04 `arm64`, with local Docker Engine and a fake model server. Other programs can drive ezbx through a JSON contract and follow box activity with live events and recent replay. Boxed agents can use an optional route to a local MCP board. See the [runtime contract](docs/runtime-contract.md) and [isolation results](docs/isolation-test.md).
+> **Status: early release (`v0.8.0`).** All seven harnesses (Pi, OpenCode, oh-my-pi, Codex CLI, Claude Code, Hermes Agent and OpenClaw) are verified end to end on Windows 11 with Docker Desktop and a local model server. The native Linux pilot verifies text completions for all seven on Ubuntu 24.04 and 26.04 `amd64` and on Ubuntu 24.04 `arm64`, with local Docker Engine and a fake model server. Other programs can drive ezbx through a JSON contract and follow box activity with live events and recent replay. Boxed agents can use an optional route to a local MCP board. See the [runtime contract](docs/runtime-contract.md) and [isolation results](docs/isolation-test.md).
 
 ```text
 # Scoop (Windows):
@@ -57,7 +57,7 @@ New here? Read the step-by-step guide in [docs/getting-started.md](docs/getting-
 |---|---|
 | Windows 11 + Docker Desktop (Engine 28+) | Verified: every command, all seven harnesses, the isolation tests |
 | Ubuntu 24.04 and 26.04 `amd64` + local Docker Engine | CI pilot with text completions for all seven harnesses and a fake model server ([setup and limits](docs/getting-started.md#native-linux-pilot)) |
-| Ubuntu 24.04 `arm64` + local Docker Engine | CI pilot for Pi and OpenClaw; the other five harnesses are `amd64` only for now, and `ezbx build` says so |
+| Ubuntu 24.04 `arm64` + local Docker Engine | CI pilot with text completions for all seven harnesses and a fake model server |
 | Other Linux setups, macOS | Experimental builds ([threat model](docs/threat-model.md)) |
 
 ## What's next
@@ -68,7 +68,7 @@ Before `1.0.0`, the focus is the ezbx runtime, platform support, and reliability
 
 **v0.9.0**
 
-- All seven harnesses on `arm64`, through per-architecture lockfiles. Today Claude Code, Codex CLI, Hermes Agent, oh-my-pi and OpenCode are `amd64` only. The macOS pilot needs this.
+- All seven harnesses on `arm64`: each lockfile pins the `amd64` and `arm64` builds side by side, and the install picks the one for the build's CPU. Done on `main` and verified in the `arm64` CI pilot; it ships in `v0.9.0`. The macOS pilot needs this.
 
 **v1.0.0**
 

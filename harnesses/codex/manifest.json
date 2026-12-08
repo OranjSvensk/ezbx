@@ -14,7 +14,7 @@
 
   "binary": "codex",
   "runtime": "binary",
-  "architectures": ["amd64"],
+  "architectures": ["amd64", "arm64"],
   "tools": ["ripgrep"],
 
   "env": {

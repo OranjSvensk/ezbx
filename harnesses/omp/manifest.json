@@ -14,7 +14,7 @@
 
   "binary": "omp",
   "runtime": "node",
-  "architectures": ["amd64"],
+  "architectures": ["amd64", "arm64"],
   "tools": ["fd", "ripgrep"],
 
   "env": {

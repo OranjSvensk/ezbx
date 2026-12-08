@@ -14,7 +14,7 @@
 
   "binary": "hermes",
   "runtime": "python",
-  "architectures": ["amd64"],
+  "architectures": ["amd64", "arm64"],
   "tools": ["python3", "ripgrep"],
 
   "env": {

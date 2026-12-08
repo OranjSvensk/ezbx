@@ -6,7 +6,7 @@
 
   "install": {
     "type": "npm",
-    "package": "@anthropic-ai/claude-code-linux-x64",
+    "package": "@anthropic-ai/claude-code",
     "version": "2.1.330",
     "script": "install.sh",
     "lockfile": "package-lock.json"
@@ -14,7 +14,7 @@
 
   "binary": "claude",
   "runtime": "binary",
-  "architectures": ["amd64"],
+  "architectures": ["amd64", "arm64"],
   "tools": ["ripgrep"],
 
   "env": {

@@ -6,7 +6,7 @@
 
   "install": {
     "type": "npm",
-    "package": "@opencode/cli-linux-x64-baseline",
+    "package": "@opencode/cli",
     "version": "2.3.2",
     "script": "install.sh",
     "lockfile": "package-lock.json"
@@ -14,7 +14,7 @@
 
   "binary": "opencode",
   "runtime": "binary",
-  "architectures": ["amd64"],
+  "architectures": ["amd64", "arm64"],
   "tools": ["ripgrep"],
 
   "env": {

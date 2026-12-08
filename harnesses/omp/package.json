@@ -1,9 +1,12 @@
 {
   "name": "ezbx-harness-omp",
   "private": true,
-  "description": "oh-my-pi and its pinned Bun Linux x64 baseline runtime for the ezbx box image.",
+  "description": "oh-my-pi and its pinned Bun runtime for the ezbx box image. npm installs only the Bun build for the build's CPU (the x64 baseline build or arm64).",
   "dependencies": {
-    "@oh-my-pi/pi-coding-agent": "19.1.0",
-    "@oven/bun-linux-x64-baseline": "1.4.5"
+    "@oh-my-pi/pi-coding-agent": "19.1.0"
+  },
+  "optionalDependencies": {
+    "@oven/bun-linux-x64-baseline": "1.4.5",
+    "@oven/bun-linux-aarch64": "1.4.5"
   }
 }
