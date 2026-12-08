@@ -77,6 +77,7 @@ Before `1.0.0`, the focus is the ezbx runtime, platform support, and reliability
 - Model server keys on native Linux: confirm the gateway can read a key file and the admin token that only you can read, and test a real model server started with a key ([open question](docs/isolation-test.md)).
 - A stable runtime contract: `contractVersion` 1 carries into `1.x`, and the pinning advice for programs that drive ezbx moves from `<1.0.0` to `<2.0.0` ([docs/runtime-contract.md](docs/runtime-contract.md)).
 - Contribution guidelines and a pull request review process.
+- No third-party dependencies: ezbx reads and writes TOML, JSON and YAML with its own `internal/format` package. Done on `main`: it replaced BurntSushi/toml, passes the official toml-test suite for TOML 1.1, and was checked against BurntSushi/toml by fuzzing before the switch.
 
 **After 1.0.0**
 

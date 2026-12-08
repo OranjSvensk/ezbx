@@ -43,7 +43,7 @@ For each image, `ezbx` makes the build context as a tar stream: the build files,
 | Base images (`golang`, `node`) | Digest, as an `ARG NAME_IMAGE=name:tag@sha256:...` default in the Dockerfile. A test refuses any `FROM` that isn't pinned. |
 | Debian packages (git, the tools) | The base image's own snapshot. The Node image records in its apt sources the dated [snapshot.debian.org](https://snapshot.debian.org) archive it was made from, and the box Dockerfile points apt at that snapshot. So the base digest also fixes every package version. apt still checks the snapshot's signatures; only the "valid until" date of its release file is ignored, because an old snapshot's has expired. |
 | Harnesses and what they pull in | `package-lock.json` with integrity hashes (installed with `npm ci --ignore-scripts`) or `requirements.lock` with wheel hashes (installed with `pip install --no-deps --require-hashes --only-binary :all:`), each recorded by hash in `ezbx.lock`. |
-| Go modules (the gateway) | `go.sum`, as before. |
+| Go modules (the gateway) | None: ezbx uses only Go's standard library, so the gateway build downloads nothing beyond its base image. |
 
 `images.json` records, per image: its name, Docker's image ID, the full inputs hash, when it was built, the name it replaced, and for the box the snapshot date, each Debian package's version and Pi's version. These are read back from the finished image by a throwaway container with no network and no capabilities.
 
@@ -94,7 +94,7 @@ The other five harnesses follow the same rule (install scripts off, everything p
 
 ## Building behind a proxy with its own certificate authority
 
-Some networks (company proxies, some cloud sandboxes) pass HTTPS through a proxy that signs every connection with its own certificate authority. Your computer trusts it, but the containers of a build don't, so `go mod download`, `npm ci` and `pip` fail with a certificate error such as `x509: certificate signed by unknown authority`.
+Some networks (company proxies, some cloud sandboxes) pass HTTPS through a proxy that signs every connection with its own certificate authority. Your computer trusts it, but the containers of a build don't, so `npm ci`, `pip` and apt over HTTPS fail with a certificate error such as `x509: certificate signed by unknown authority`.
 
 Set `EZBX_BUILD_CA` to a PEM file holding that authority, then build:
 
@@ -102,7 +102,7 @@ Set `EZBX_BUILD_CA` to a PEM file holding that authority, then build:
 EZBX_BUILD_CA=/path/to/proxy-ca.pem ezbx build
 ```
 
-ezbx passes the file to `docker build` as a BuildKit secret (`--secret id=ezbx_extra_ca`), and only the download steps mount it: the gateway's `go mod download` (`SSL_CERT_FILE`, joined to the system bundle), the box's harness installs (`NODE_EXTRA_CA_CERTS` for npm, `PIP_CERT` for pip) and the box's apt steps (below). A secret mount is never stored in an image layer, and the joined bundle is removed in the same step, so neither image carries the proxy's authority and the gateway keeps the base image's CA bundle. The file is not a build input either: the images get the same names and the same `ezbx.inputs` hash with or without it. Pinning is unchanged, since every download is still checked against its hash in `go.sum`, the npm lockfiles or `requirements.lock`.
+ezbx passes the file to `docker build` as a BuildKit secret (`--secret id=ezbx_extra_ca`), and only the box image's download steps mount it: the harness installs (`NODE_EXTRA_CA_CERTS` for npm, `PIP_CERT` for pip, joined to the system bundle) and the apt steps (below). The gateway image downloads nothing, so it needs no authority. A secret mount is never stored in an image layer, and the joined bundle is removed in the same step, so the box image never carries the proxy's authority. The file is not a build input either: the images get the same names and the same `ezbx.inputs` hash with or without it. Pinning is unchanged, since every download is still checked against its hash in the npm lockfiles or `requirements.lock`.
 
 Debian packages come from `snapshot.debian.org` over plain HTTP (apt checks their signatures). Some proxies only pass HTTPS, so with `EZBX_BUILD_CA` set, the box's two apt steps fetch from `https://snapshot.debian.org` instead, trusting that file (`Acquire::https::CAInfo`). They read a rewritten copy of the sources in `/tmp/ezbx-apt`, removed in the same step, so the image's own apt sources still name the plain-HTTP snapshot and the recorded snapshot is the same. The packages are the same files, still checked against Debian's signatures.
 
