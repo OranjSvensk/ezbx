@@ -186,7 +186,7 @@ ezbx version --json
 ```json
 {
   "ok": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "contractVersion": 1,
   "features": ["board-route", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"],
   "platform": "windows/amd64"
