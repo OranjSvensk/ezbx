@@ -70,7 +70,7 @@ Every reply that comes from the engine carries:
 
 Any `X-Ezbx-*` header the engine sends itself is removed first, so only the gateway can set them. Errors the gateway writes itself (400, 405, 413, 502, 503, 504) don't carry these headers.
 
-These let `ezbx doctor` prove which engine answered (open question 4 in `design.md`).
+`ezbx doctor` checks them from inside the box, on the model list and on a one-token completion, so it proves which engine answered on the route agents use (open question 4 in `design.md`).
 
 ### Optional board route
 
@@ -167,7 +167,7 @@ On the host:
 
 From inside, in a throwaway container started from the gateway's own image (which holds `ezbx`), attached only to the inside network, with the box's restrictions:
 
-7. The model list comes back through the gateway and names the expected engine. A one-token completion succeeds and names the model. The completion may take up to 2 minutes, and taking longer is a warning rather than a failure: the model list already proved the route, and a model that was just loaded, or that shares the GPU with a game, can be slow to answer the first time (seen live, where the 30-second limit it had before failed a freshly loaded model).
+7. The model list comes back through the gateway and names the expected engine. A one-token completion succeeds and names both the model and the expected engine. The completion may take up to 2 minutes, and taking longer is a warning rather than a failure: the model list already proved the route, and a model that was just loaded, or that shares the GPU with a game, can be slow to answer the first time (seen live, where the 30-second limit it had before failed a freshly loaded model).
 8. A full port scan of the gateway finds only the model and proxy ports.
 9. If the inside network's bridge has an address, a full port scan of it finds nothing.
 10. No direct route to public addresses, the gateway's outside address, the outside network's bridge, Docker Desktop's host address, or this computer's own addresses. Outside names and Docker Desktop's host names don't resolve.
@@ -279,6 +279,6 @@ Docker: the gateway image ([docker/gateway.Dockerfile](../docker/gateway.Dockerf
 
 ## 13. Open questions
 
-1. ~~How each engine reports token usage in streamed responses.~~ The gateway asks for it (decision 25). Still to check live: which servers accept `stream_options`.
+1. ~~How each engine reports token usage in streamed responses.~~ The gateway asks for it (decision 25). Checked live on 2026-12-08: llama.cpp (build 13043) and Ollama 0.40.21 accept `stream_options.include_usage` and end the stream with a usage chunk, and send no counts without it. A translated `/v1/messages` stream through the gateway to each carried the real counts to the client and into the log. LM Studio and vLLM are not checked yet; if one refuses the option with a 400, the gateway asks again without it.
 2. ~~Whether the gateway should enforce one request at a time per engine, or leave queuing to the engine.~~ Decided: left to the engine by default, with an optional per-box limit (section 8a). A limit shared by several boxes would need a coordinator on the host and is not built.
 3. ~~Default location of the state folder and logs.~~ Decided in `init-flow.md`: a per-user state folder, never inside the workspace and never mounted into the box.

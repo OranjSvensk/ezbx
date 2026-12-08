@@ -208,5 +208,5 @@ The full threat model is in [threat-model.md](threat-model.md): what is protecte
 1. ~~Exact format of `ezbx.toml`.~~ Decided: decision 10, and [ezbx.toml.example](../ezbx.toml.example).
 2. ~~How `ezbx init` presents the choices.~~ Decided in [init-flow.md](init-flow.md): plain prompts first, every question also a flag.
 3. ~~Where snapshots and the gateway log live on disk by default.~~ Decided in [init-flow.md](init-flow.md): per-user config and state folders, never inside the workspace.
-4. How the gateway proves which engine and model it is forwarding to, so `doctor` can confirm the path end to end. (The `X-Ezbx-*` reply headers are a first answer; see [gateway.md](gateway.md).)
+4. ~~How the gateway proves which engine and model it is forwarding to, so `doctor` can confirm the path end to end.~~ Answered: the gateway stamps every reply from the engine with `X-Ezbx-Engine` and `X-Ezbx-Model`, and only it can set them ([gateway.md](gateway.md)). `ezbx doctor` checks from the host that the gateway forwards to a running engine, and from inside the box that the model list and a one-token completion both come back stamped with the expected engine, and the completion with the model it asked for.
 5. ~~How cloud API keys are injected.~~ Decided: a reverse route per cloud provider on the gateway (decision 8).
