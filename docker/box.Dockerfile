@@ -38,11 +38,22 @@ ARG HARNESS_COMMANDS=""
 RUN mkdir /build && chown node:node /build
 WORKDIR /build
 COPY --chown=node:node harnesses/ ./
-RUN if ls */requirements.lock >/dev/null 2>&1; then \
-      apt-get update \
-      && apt-get install -y --no-install-recommends ca-certificates python3 python3-pip \
+# apt fetches over plain HTTP. Given EZBX_BUILD_CA (docs/build.md), it uses
+# HTTPS through a copy of the sources in /tmp/ezbx-apt instead, for a proxy
+# that only passes HTTPS; the image's own sources are left as they are.
+RUN --mount=type=secret,id=ezbx_extra_ca,mode=0444 \
+    if ls */requirements.lock >/dev/null 2>&1; then \
+      ca=/run/secrets/ezbx_extra_ca; apt="apt-get"; \
+      if [ -s "$ca" ]; then \
+        mkdir /tmp/ezbx-apt \
+        && sed 's|^URIs: http://snapshot\.debian\.org/|URIs: https://snapshot.debian.org/|' /etc/apt/sources.list.d/debian.sources > /tmp/ezbx-apt/debian.sources \
+        && apt="apt-get -o Dir::Etc::SourceParts=/tmp/ezbx-apt -o Acquire::https::CAInfo=$ca"; \
+      fi \
+      && $apt update \
+      && $apt install -y --no-install-recommends ca-certificates python3 python3-pip \
       && rm -rf /var/lib/apt/lists/*; \
-    fi
+    fi \
+ && rm -rf /tmp/ezbx-apt
 # Behind a proxy that signs HTTPS with its own authority, ezbx build hands
 # that authority in as a build secret (EZBX_BUILD_CA, docs/build.md), for
 # npm (NODE_EXTRA_CA_CERTS) and pip (PIP_CERT, joined to the system bundle).
@@ -70,9 +81,17 @@ FROM base
 ARG DEBIAN_PACKAGES=""
 ARG TOOL_COMMANDS=""
 ARG TOOL_LINKS=""
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates git $DEBIAN_PACKAGES \
- && rm -rf /var/lib/apt/lists/*
+# Plain HTTP, or HTTPS given EZBX_BUILD_CA, as in the harness stage above.
+RUN --mount=type=secret,id=ezbx_extra_ca,mode=0444 \
+    ca=/run/secrets/ezbx_extra_ca; apt="apt-get"; \
+    if [ -s "$ca" ]; then \
+      mkdir /tmp/ezbx-apt \
+      && sed 's|^URIs: http://snapshot\.debian\.org/|URIs: https://snapshot.debian.org/|' /etc/apt/sources.list.d/debian.sources > /tmp/ezbx-apt/debian.sources \
+      && apt="apt-get -o Dir::Etc::SourceParts=/tmp/ezbx-apt -o Acquire::https::CAInfo=$ca"; \
+    fi \
+ && $apt update \
+ && $apt install -y --no-install-recommends ca-certificates git $DEBIAN_PACKAGES \
+ && rm -rf /var/lib/apt/lists/* /tmp/ezbx-apt
 
 # The agent user replaces the base image's "node" user at the same id. No
 # sudo is installed, and setuid and setgid bits are removed from every file,
