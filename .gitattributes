@@ -5,3 +5,5 @@
 *.png binary
 *.jpg binary
 *.ico binary
+# toml-test cases are kept byte for byte: some test CRLF line endings.
+internal/format/_testdata/toml-test/** -text
