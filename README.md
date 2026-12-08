@@ -64,9 +64,25 @@ New here? Read the step-by-step guide in [docs/getting-started.md](docs/getting-
 
 Before `1.0.0`, the focus is the ezbx runtime, platform support, and reliability for the seven established harnesses. New built-in harnesses and support for registering custom harnesses are planned for after `1.0.0`.
 
-- **v0.9.0** is planned to bring all seven harnesses to `arm64`, which the macOS pilot also needs.
-- **v1.0.0** is the target for the macOS pilot.
+### Road to 1.0.0
+
+**v0.9.0**
+
+- All seven harnesses on `arm64`, through per-architecture lockfiles. Today Claude Code, Codex CLI, Hermes Agent, oh-my-pi and OpenCode are `amd64` only. The macOS pilot needs this.
+
+**v1.0.0**
+
+- The macOS pilot: run and verify ezbx on macOS, which is experimental today.
+- A Winget package for Windows, beside Scoop.
+- Model server keys on native Linux: confirm the gateway can read a key file and the admin token that only you can read, and test a real model server started with a key ([open question](docs/isolation-test.md)).
+- A stable runtime contract: `contractVersion` 1 carries into `1.x`, and the pinning advice for programs that drive ezbx moves from `<1.0.0` to `<2.0.0` ([docs/runtime-contract.md](docs/runtime-contract.md)).
+- Contribution guidelines and a pull request review process.
+
+**After 1.0.0**
+
 - Cloud API keys through the gateway, kept out of the box like local keys.
+- More built-in harnesses, and registering your own.
+- A tray or GUI front end, other container runtimes, and a tool-calling self-test for models.
 
 ## Releases
 
