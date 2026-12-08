@@ -15,10 +15,10 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/BurntSushi/toml"
 	"github.com/OranjSvensk/ezbx"
 	"github.com/OranjSvensk/ezbx/catalog"
 	"github.com/OranjSvensk/ezbx/harnesses"
+	"github.com/OranjSvensk/ezbx/internal/format"
 	"github.com/OranjSvensk/ezbx/internal/harness"
 	"github.com/OranjSvensk/ezbx/internal/tools"
 )
@@ -307,8 +307,7 @@ func TestLockFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var parsed map[string]any
-	if _, err := toml.Decode(text, &parsed); err != nil {
+	if _, err := format.ParseTOML([]byte(text)); err != nil {
 		t.Fatalf("the lock isn't valid TOML: %v\n%s", err, text)
 	}
 	for _, want := range []string{`GO_IMAGE = "golang:`, `NODE_IMAGE = "node:`, "[harnesses.pi]", `lockfile_sha256 = "`, `tools = ["fd", "ripgrep"]`, "[tools.ripgrep]", "[packs.coding]"} {

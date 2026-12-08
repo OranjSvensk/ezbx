@@ -4,7 +4,6 @@
 # probe image; a test in source_test.go keeps them in step.
 *
 !go.mod
-!go.sum
 !source.go
 !cmd/
 !internal/
