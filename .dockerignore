@@ -1,10 +1,15 @@
 # Send Docker only what the images need. Everything else, including any
-# private or agent files, stays out of the build.
+# private or agent files, stays out of the build. The list matches the
+# go:embed line in source.go (what ezbx build sends), plus tools/ for the
+# probe image; a test in source_test.go keeps them in step.
 *
 !go.mod
 !go.sum
+!source.go
 !cmd/
 !internal/
 !providers/
-!tools/
 !harnesses/
+!catalog/
+!docker/
+!tools/
