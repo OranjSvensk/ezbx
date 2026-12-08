@@ -90,6 +90,22 @@ The other five harnesses follow the same rule (install scripts off, everything p
 - **OpenClaw (`openclaw`)** runs on Node 24 from its `package-lock.json` with scripts off.
 - **Hermes Agent (`hermes`)** is a Python package (`hermes-agent@0.19.0`). When a harness folder in the build context has a `requirements.lock`, the harness build stage installs `python3` and `python3-pip` from the pinned Debian snapshot first, then runs `python3 -m pip install --no-deps --require-hashes --only-binary :all:` as `node`. Every transitive wheel (61 wheels) is listed in `requirements.lock` with its SHA-256 hash, so no source archive or `setup.py` runs. Its install script marks `packages/.install_method` as `docker`, and its manifest disables lazy runtime installs and `tirith` binary downloads.
 
+## Building behind a proxy with its own certificate authority
+
+Some networks (company proxies, some cloud sandboxes) pass HTTPS through a proxy that signs every connection with its own certificate authority. Your computer trusts it, but the containers of a build don't, so `go mod download`, `npm ci` and `pip` fail with a certificate error such as `x509: certificate signed by unknown authority`.
+
+Set `EZBX_BUILD_CA` to a PEM file holding that authority, then build:
+
+```text
+EZBX_BUILD_CA=/path/to/proxy-ca.pem ezbx build
+```
+
+ezbx passes the file to `docker build` as a BuildKit secret (`--secret id=ezbx_extra_ca`), and only the download steps mount it: the gateway's `go mod download` (`SSL_CERT_FILE`, joined to the system bundle), the box's harness installs (`NODE_EXTRA_CA_CERTS` for npm, `PIP_CERT` for pip) and the box's apt steps (below). A secret mount is never stored in an image layer, and the joined bundle is removed in the same step, so neither image carries the proxy's authority and the gateway keeps the base image's CA bundle. The file is not a build input either: the images get the same names and the same `ezbx.inputs` hash with or without it. Pinning is unchanged, since every download is still checked against its hash in `go.sum`, the npm lockfiles or `requirements.lock`.
+
+Debian packages come from `snapshot.debian.org` over plain HTTP (apt checks their signatures). Some proxies only pass HTTPS, so with `EZBX_BUILD_CA` set, the box's two apt steps fetch from `https://snapshot.debian.org` instead, trusting that file (`Acquire::https::CAInfo`). They read a rewritten copy of the sources in `/tmp/ezbx-apt`, removed in the same step, so the image's own apt sources still name the plain-HTTP snapshot and the recorded snapshot is the same. The packages are the same files, still checked against Debian's signatures.
+
+To build an image by hand from the repository root behind such a proxy, add the secret to the command at the top of its Dockerfile: `--secret id=ezbx_extra_ca,src=/path/to/proxy-ca.pem`. Secret mounts need BuildKit, which is Docker's default builder since Docker Engine 23. A test (`TestDockerfilesKeepTheExtraCAOut`) fails if a Dockerfile mentions the authority anywhere but a step that mounts it.
+
 ## Not built yet
 
 - Direct downloads with checked hashes, for tools Debian lacks.

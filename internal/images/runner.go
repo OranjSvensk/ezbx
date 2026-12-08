@@ -22,6 +22,40 @@ type Runner struct {
 	Now    func() time.Time
 	// NoCache builds every layer again, for an image that may be damaged.
 	NoCache bool
+	// ExtraCA is a file of extra certificate authorities (PEM) that the
+	// build's downloads trust, for a network whose proxy signs HTTPS with its
+	// own authority. It reaches only the download steps, as a build secret,
+	// so it is never stored in an image and doesn't change the image's name.
+	// Empty means none. See docs/build.md.
+	ExtraCA string
+}
+
+// ExtraCAEnv names the environment variable ezbx build reads ExtraCA from,
+// and ExtraCAMountID is the build secret's id in the Dockerfiles.
+const (
+	ExtraCAEnv     = "EZBX_BUILD_CA"
+	ExtraCAMountID = "ezbx_extra_ca"
+)
+
+// extraCAArgs is the docker build option that hands the extra authorities
+// to the build, or nothing when there are none.
+func (r *Runner) extraCAArgs() ([]string, error) {
+	if r.ExtraCA == "" {
+		return nil, nil
+	}
+	// docker reads --secret as comma-separated key=value pairs, so a comma
+	// in the path would be misread.
+	if strings.Contains(r.ExtraCA, ",") {
+		return nil, fmt.Errorf("%s is %q, and a path with a comma in it can't be passed to docker build. Move the file to a path without one", ExtraCAEnv, r.ExtraCA)
+	}
+	abs, err := filepath.Abs(r.ExtraCA)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", ExtraCAEnv, err)
+	}
+	if info, err := os.Stat(abs); err != nil || info.IsDir() || info.Size() == 0 {
+		return nil, fmt.Errorf("%s names %s, which isn't a readable certificate file. Point it at a PEM file of certificate authorities, or unset it", ExtraCAEnv, abs)
+	}
+	return []string{"--secret", "id=" + ExtraCAMountID + ",src=" + abs}, nil
 }
 
 // ErrNotBuilt means the image for these inputs isn't on this computer.
@@ -65,11 +99,21 @@ func (r *Runner) Build(ctx context.Context, s Spec) (Built, error) {
 	if err != nil {
 		return Built{}, err
 	}
+	ca, err := r.extraCAArgs()
+	if err != nil {
+		return Built{}, err
+	}
 	fmt.Fprintf(r.Out, "building %s (%s image)\n", s.Tag(), s.Kind)
 	args := s.BuildArgs()
+	var opts []string
 	if r.NoCache {
-		args = append([]string{args[0], "--no-cache"}, args[1:]...)
+		opts = append(opts, "--no-cache")
 	}
+	if len(ca) > 0 {
+		fmt.Fprintf(r.Out, "trusting the extra certificate authorities in %s for this build's downloads\n", r.ExtraCA)
+		opts = append(opts, ca...)
+	}
+	args = append(append([]string{args[0]}, opts...), args[1:]...)
 	if err := r.Stream(ctx, tar, args...); err != nil {
 		return Built{}, fmt.Errorf("building %s failed (see the output above): %w", s.Tag(), err)
 	}

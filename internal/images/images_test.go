@@ -530,3 +530,57 @@ func TestKeepAndOld(t *testing.T) {
 		t.Error(err, f.removed)
 	}
 }
+
+// An extra CA reaches the build only as a secret: the tag and inputs stay
+// the same, and a bad path stops before docker runs.
+func TestBuildExtraCA(t *testing.T) {
+	s, _ := Box(boxFS(), []harness.Manifest{pi()}, testCatalog(t), nil)
+	dir := t.TempDir()
+	ca := filepath.Join(dir, "proxy-ca.pem")
+	if err := os.WriteFile(ca, []byte("-----BEGIN CERTIFICATE-----\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeDocker{images: map[string]string{}, run: "20261104T212339Z\nharness:pi=1.5.0\n"}
+	r := f.runner()
+	r.ExtraCA = ca
+	b, err := r.Build(context.Background(), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "STREAM build --secret id=" + ExtraCAMountID + ",src=" + ca + " -f docker/box.Dockerfile"; !strings.HasPrefix(f.calls[0], want) {
+		t.Errorf("got %q, want it to start with %q", f.calls[0], want)
+	}
+	if b.Tag != s.Tag() || b.Inputs != s.Inputs || strings.Contains(strings.Join(s.BuildArgs(), " "), "secret") {
+		t.Errorf("the extra CA must not change the image's name or inputs: %+v", b)
+	}
+
+	// Without one, no secret is passed.
+	f = &fakeDocker{images: map[string]string{}, run: "20261104T212339Z\nharness:pi=1.5.0\n"}
+	if _, err := f.runner().Build(context.Background(), s); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(f.calls[0], "--secret") {
+		t.Error(f.calls[0])
+	}
+
+	empty := filepath.Join(dir, "empty.pem")
+	if err := os.WriteFile(empty, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{
+		filepath.Join(dir, "missing.pem"): "isn't a readable certificate file",
+		empty:                             "isn't a readable certificate file",
+		dir:                               "isn't a readable certificate file",
+		filepath.Join(dir, "a,b.pem"):     "with a comma",
+	} {
+		f := &fakeDocker{images: map[string]string{}}
+		r := f.runner()
+		r.ExtraCA = path
+		if _, err := r.Build(context.Background(), s); err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), ExtraCAEnv) {
+			t.Errorf("%s: %v", path, err)
+		}
+		if len(f.calls) != 0 {
+			t.Errorf("%s: docker ran: %v", path, f.calls)
+		}
+	}
+}

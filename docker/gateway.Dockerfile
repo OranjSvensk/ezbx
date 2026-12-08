@@ -15,7 +15,17 @@ FROM ${GO_IMAGE} AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 # Fetch the modules listed in go.sum first; their hashes are checked.
-RUN go mod download
+# Behind a proxy that signs HTTPS with its own authority, ezbx build hands
+# that authority in as a build secret (EZBX_BUILD_CA, docs/build.md). A
+# secret mount is never stored in a layer, and the joined bundle is removed
+# in the same step, so the final image's CA bundle stays the base image's.
+RUN --mount=type=secret,id=ezbx_extra_ca \
+    if [ -s /run/secrets/ezbx_extra_ca ]; then \
+      cat /etc/ssl/certs/ca-certificates.crt /run/secrets/ezbx_extra_ca > /tmp/ezbx-ca.pem \
+      && export SSL_CERT_FILE=/tmp/ezbx-ca.pem; \
+    fi \
+ && go mod download \
+ && rm -f /tmp/ezbx-ca.pem
 # source.go embeds docker/ and the other folders, so they must all be here.
 COPY source.go ./
 COPY cmd ./cmd

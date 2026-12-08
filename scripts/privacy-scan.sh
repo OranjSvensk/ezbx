@@ -56,7 +56,9 @@ P_ASSIGN="(api[_-]?key|secret|token|passw(or)?d)[\"$SQ]?[[:space:]]*[:=][[:space
 
 # Matches that are fine. Each one is checked against the matched text only,
 # never the whole line, so a harmless word cannot excuse a real secret beside it.
-ALLOWED='users[.]noreply[.]github[.]com|@example[.](com|org|net)|@localhost|^[^A-Za-z0-9.]?[A-Za-z]:\\+Users\\+Example|/Users/Example|/home/example|/home/agent|git@github[.]com'
+# GitHub itself commits as noreply@github.com: the merge commit it builds to
+# test a pull request, and merges made on github.com.
+ALLOWED='users[.]noreply[.]github[.]com|^noreply@github[.]com$|@example[.](com|org|net)|@localhost|^[^A-Za-z0-9.]?[A-Za-z]:\\+Users\\+Example|/Users/Example|/home/example|/home/agent|git@github[.]com'
 
 # Binary files allowed without a content scan (images and fonts).
 is_media() {
