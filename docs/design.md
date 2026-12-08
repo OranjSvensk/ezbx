@@ -162,9 +162,9 @@ The full threat model is in [threat-model.md](threat-model.md): what is protecte
 9. **0.7.0:** add an opt-in route from each box to a local MCP board, so boxed agents can claim and update work through an external service.
 10. **0.7.1:** accept the Docker Desktop host alias for the board endpoint and send a loopback HTTP `Host` header while preserving the configured TLS hostname.
 11. **0.8.0:** gateway log rotation, an optional per-box limit on model requests at once ([gateway.md](gateway.md), section 8a), and an Ubuntu `arm64` pilot for the harnesses whose pinned installs run there, with a clear refusal for the others.
-12. **0.9.0:** all seven harnesses build on `arm64`, which the macOS pilot also needs: each lockfile pins the `amd64` and `arm64` builds side by side ([build.md](build.md)), and the Ubuntu `arm64` pilot runs all seven.
-13. **1.0.0 (planned):** run the macOS pilot.
-14. **Later:** cloud API keys (decision 8), tray or GUI front end, other container runtimes, a tool-calling self-test for models.
+12. **0.9.0:** all seven harnesses build on `arm64`, which a macOS pilot also needs: each lockfile pins the `amd64` and `arm64` builds side by side ([build.md](build.md)), and the Ubuntu `arm64` pilot runs all seven.
+13. **1.0.0 (planned):** a Winget package, model server keys on native Linux, a stable runtime contract for `1.x`, and contribution guidelines (the README's road to `1.0.0`).
+14. **Later:** the macOS pilot, moved from `1.0.0` until it can be tested on a real Mac with Docker Desktop (GitHub's Apple Silicon runners can't run Docker); cloud API keys (decision 8), tray or GUI front end, other container runtimes, a tool-calling self-test for models.
 
 **Before `1.0.0`**, keep the seven established harnesses and prioritize improvements to the ezbx runtime, platform support, and reliability. Maintain and verify the existing integrations as the runtime changes. Individual release scope is decided separately.
 

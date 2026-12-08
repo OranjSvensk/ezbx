@@ -97,7 +97,7 @@ jobs:
           - **arm64:** Harness manifests list the CPU architectures their pinned installs support. \`ezbx build\` and \`ezbx doctor\` explain when a harness can't run on the Docker engine's architecture. Pi and OpenClaw run on arm64; the other five harnesses are amd64 only for now.
           - **Runtime contract:** Contract version 1 adds the \`gateway-queue\` capability.
           - **Verification:** The Linux pilot runs all seven harnesses on Ubuntu 24.04 and 26.04 amd64, and Pi and OpenClaw on Ubuntu 24.04 arm64, through a fake model server. The arm64 job also checks the build refusal for an amd64-only harness. The Linux amd64 release archive runs the Pi acceptance test before publication.
-          - **Roadmap:** v0.9.0 is planned to bring all seven harnesses to arm64. The macOS pilot is planned for v1.0.0.
+          - **Roadmap:** v1.0.0 is planned to bring a Winget package, model server keys on native Linux, a stable runtime contract, and contribution guidelines. The macOS pilot comes after v1.0.0.
           - **Getting started:** Download an archive below (verify against \`checksums.txt\`) or install with \`go install github.com/OranjSvensk/ezbx/cmd/ezbx@${tag}\`, then see [docs/getting-started.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/getting-started.md).
 
           EOF
