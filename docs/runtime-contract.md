@@ -1,6 +1,6 @@
 # Runtime contract for external callers
 
-> **Status:** v0.4.0 shipped phase 1 with lifecycle commands, status, several boxes and four network modes. v0.5.0 added `events --jsonl`, and v0.5.1 added engine-free startup for airgap boxes. v0.7.0 adds the optional board route.
+> **Status:** v0.4.0 shipped phase 1 with lifecycle commands, status, several boxes and four network modes. v0.5.0 added `events --jsonl`, and v0.5.1 added engine-free startup for airgap boxes. v0.7.0 added the optional board route. Before `1.0.0`, `error-codes-v2` adds specific codes for config and model server failures, and section 5 sets what stays stable through every `1.x` release.
 
 This document defines the stable CLI and JSON contract between `ezbx` (the sandbox runtime) and external desktop or orchestration programs that drive it. `ezbx` owns container isolation, gateway routing, network enforcement, and snapshots; the caller owns Git worktrees, per-agent branch governance, prompt assembly, and human approvals.
 
@@ -94,7 +94,13 @@ On failure `ok` is `false`, the exit code is non-zero (2 for `invalid_args`, els
 | `docker_unavailable` | Docker doesn't answer, or is older than Engine 28 |
 | `image_mismatch` | An image isn't built, or wasn't built from the current inputs; run `ezbx build` |
 | `timeout` | `exec --timeout` stopped the command, or a step took too long |
+| `config_invalid` | `ezbx.toml` is missing, can't be read, isn't valid TOML, has a setting ezbx refuses, or names no model server (`error-codes-v2`) |
+| `engine_unavailable` | Nothing answered at `[engine].url` with the API kind asked for: start the model server, or fix the address (`error-codes-v2`) |
+| `engine_key_missing` | The model server wants a key, and `[engine] key_env` is missing, or names a variable that is empty, not set, or can't hold a working key (`error-codes-v2`) |
+| `engine_key_refused` | The model server refused the key in the variable `key_env` names (`error-codes-v2`) |
 | `internal_error` | Anything else; the message says what |
+
+The four `error-codes-v2` codes came before `1.0.0`; earlier releases report those failures as `internal_error`. A caller that needs them checks for `error-codes-v2` in `features`. Any code a caller doesn't know is to be read as `internal_error` (section 5).
 
 A caller may also define `contract_mismatch` for itself (section 4); `ezbx` never prints it.
 
@@ -188,7 +194,7 @@ ezbx version --json
   "ok": true,
   "version": "0.8.0",
   "contractVersion": 1,
-  "features": ["board-route", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"],
+  "features": ["board-route", "error-codes-v2", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"],
   "platform": "windows/amd64"
 }
 ```
@@ -198,13 +204,27 @@ Callers that need the event stream check for `events-jsonl` in `features`.
 Pinning rules for callers:
 
 1. **Exact contract major check:** require `contractVersion === 1`. Any breaking change to flags, JSON fields or error codes raises it.
-2. **Minimum SemVer range:** pin a tested minimum and upper major bound (for example `>=0.4.0 <1.0.0`).
+2. **Minimum SemVer range:** pin a tested minimum and the next major version as the upper bound (for example `>=1.0.0 <2.0.0`). Every release since `0.4.0` speaks contract version 1, so a caller tested on a `0.x` release may use `>=0.x.0 <2.0.0`, checking `features` for what it needs.
 3. **Fail closed on mismatch:** if `ezbx` is absent, exits non-zero, reports an unsupported `contractVersion`, or lacks a required feature, the caller surfaces an actionable message pointing to `ezbx doctor` and refuses sandboxed execution.
 4. **No silent auto-updates:** callers never download or overwrite the `ezbx` binary or its images without explicit human consent.
 
 ---
 
-## 5. Security invariants
+## 5. Stability in 1.x
+
+Contract version 1 holds for every `1.x` release. Within it:
+
+**Stays the same.** Commands and their flags, and what they do. The JSON envelope (`ok`, `box`, `contractVersion`, `data`, `error.code`, `error.message`) and every documented field in `data` and in events, with its meaning and type. Exit codes (0, 1, and 2 for `invalid_args`). Error codes, event names, feature names, and the four network mode words: none is renamed, removed or given another meaning.
+
+**May be added.** New commands, new optional flags, new fields in `data` and in events, new event types, new error codes, and new feature names. Each addition that a caller might rely on is announced by a new name in `features`.
+
+**Not part of the contract.** The wording of `error.message` and of anything on stderr, output without `--json`, the order of keys in JSON, and ezbx's own files on disk. Plain-English text gets clearer over time; callers act on codes and fields, never on text.
+
+**Callers** ignore fields, event types and features they don't know, read an unknown error code as `internal_error`, and check `features` rather than version numbers for what they need.
+
+**Changing something above** means contract version 2, which only comes with ezbx `2.0.0`. Something to be removed is first marked deprecated here, keeps working for the rest of `1.x`, and goes only in `2.0.0`.
+
+## 6. Security invariants
 
 All protections in [threat-model.md](threat-model.md) and [readonly.md](readonly.md) stay enforced whoever calls:
 
