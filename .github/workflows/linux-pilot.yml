@@ -19,11 +19,21 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-26.04]
         harness: [pi, opencode, omp, codex, claude, hermes, openclaw]
-        # arm64: only the harnesses whose pinned installs run on it (their
-        # manifests' architectures). GitHub has no Ubuntu 26.04 arm64 runner.
+        # arm64: every harness, on Ubuntu 24.04 only, since GitHub has no
+        # Ubuntu 26.04 arm64 runner.
         include:
           - runner: ubuntu-24.04-arm
             harness: pi
+          - runner: ubuntu-24.04-arm
+            harness: opencode
+          - runner: ubuntu-24.04-arm
+            harness: omp
+          - runner: ubuntu-24.04-arm
+            harness: codex
+          - runner: ubuntu-24.04-arm
+            harness: claude
+          - runner: ubuntu-24.04-arm
+            harness: hermes
           - runner: ubuntu-24.04-arm
             harness: openclaw
     steps:
@@ -38,21 +48,6 @@ jobs:
           cat /etc/os-release
           uname -m
           docker version
-      - name: Check that arm64 refuses an x86-64-only harness
-        if: matrix.runner == 'ubuntu-24.04-arm' && matrix.harness == 'pi'
-        run: |
-          go build -o "$RUNNER_TEMP/ezbx" ./cmd/ezbx
-          export EZBX_HOME="$RUNNER_TEMP/arch-refusal"
-          mkdir -p "$EZBX_HOME" "$RUNNER_TEMP/arch-refusal-workspace"
-          printf "version = 1\n[box.vt]\nworkspace = '%s'\nharnesses = ['claude']\n" "$RUNNER_TEMP/arch-refusal-workspace" > "$EZBX_HOME/ezbx.toml"
-          if "$RUNNER_TEMP/ezbx" build > "$RUNNER_TEMP/build.txt" 2>&1; then
-            cat "$RUNNER_TEMP/build.txt"
-            echo "ezbx build accepted claude on arm64"
-            exit 1
-          fi
-          cat "$RUNNER_TEMP/build.txt"
-          grep -q "runs arm64 containers, and the pinned install of claude runs only on amd64" "$RUNNER_TEMP/build.txt"
-          test -z "$(docker images -q 'ezbx-*')"
       - name: Run the Docker acceptance test
         env:
           PILOT_HARNESS: ${{ matrix.harness }}
