@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="ezbx emblem">
+  <title>ezbx emblem</title>
+  <g fill="none" stroke="#E6EDF3" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M80 23 L130 50 L130 110 L80 137 L30 110 L30 50 Z"/>
+    <path d="M30 50 L80 77 L130 50"/>
+    <path d="M80 77 V137"/>
+    <path d="M44 72 L61 87 L44 96"/>
+    <path d="M95 112 L115 101" stroke="#2496ED"/>
+  </g>
+</svg>
