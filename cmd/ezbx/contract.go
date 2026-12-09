@@ -31,9 +31,17 @@ const (
 	codeInternal    = "internal_error"
 )
 
+// contractCodes is every error code ezbx gives, as the error table in
+// docs/runtime-contract.md lists them (a test keeps the two the same).
+var contractCodes = []string{
+	codeInvalidArgs, codeBoxNotFound, codeBoxExists, box.CodeNotRunning, box.CodeAlreadyRunning,
+	box.CodeDockerUnavailable, box.CodeImageMismatch, codeTimeout, box.CodeConfigInvalid,
+	box.CodeEngineUnavailable, box.CodeEngineKeyMissing, box.CodeEngineKeyRefused, codeInternal,
+}
+
 // features are the contract features this ezbx has. A caller checks for the
 // ones it needs (ezbx version --json).
-var features = []string{"board-route", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"}
+var features = []string{"board-route", "error-codes-v2", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"}
 
 // envelope is the one object a --json command prints.
 type envelope struct {

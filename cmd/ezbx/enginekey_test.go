@@ -9,6 +9,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/OranjSvensk/ezbx/internal/box"
 	"github.com/OranjSvensk/ezbx/internal/config"
 	"github.com/OranjSvensk/ezbx/internal/detect"
 )
@@ -254,5 +255,30 @@ func TestRefusedHint(t *testing.T) {
 	}
 	if got := refusedHint([]detect.Refusal{{URL: "http://127.0.0.1:53000", KeySent: true}}, "K"); !strings.Contains(got, "53000 refused the key in K") {
 		t.Error(got)
+	}
+}
+
+// Each way the start-up check fails carries its own contract code
+// (error-codes-v2), so a caller can act without reading the message.
+func TestChooseEngineErrorCodes(t *testing.T) {
+	srv, _ := lockedEngine(t)
+	cases := []struct {
+		name, key, keyEnv, url, want string
+	}{
+		{"key not set", "", "EZBX_TEST_KEY", srv.URL, box.CodeEngineKeyMissing},
+		{"no key_env, server wants one", "", "", srv.URL, box.CodeEngineKeyMissing},
+		{"wrong key", "kv-docs-wrong", "EZBX_TEST_KEY", srv.URL, box.CodeEngineKeyRefused},
+		{"nothing answers", testKey, "EZBX_TEST_KEY", "http://127.0.0.1:9", box.CodeEngineUnavailable},
+	}
+	for _, tc := range cases {
+		t.Setenv("EZBX_TEST_KEY", tc.key)
+		_, err := chooseEngine(context.Background(), keyConfig(t, tc.url, tc.keyEnv))
+		if got := codeOf(err); got != tc.want {
+			t.Errorf("%s: code %q, want %q (%v)", tc.name, got, tc.want, err)
+		}
+	}
+	_, err := chooseEngine(context.Background(), engineConfig(t, "[engine]\napi = 'openai'\n"))
+	if got := codeOf(err); got != box.CodeConfigInvalid {
+		t.Errorf("no url: code %q (%v)", got, err)
 	}
 }

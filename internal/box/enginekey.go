@@ -57,11 +57,11 @@ func CleanKey(s string) (string, error) {
 func KeyFromEnv(name string, getenv func(string) string) (string, error) {
 	v := getenv(name)
 	if v == "" {
-		return "", fmt.Errorf("engine.key_env names %s, but that environment variable is empty or not set", name)
+		return "", coded(CodeEngineKeyMissing, "engine.key_env names %s, but that environment variable is empty or not set", name)
 	}
 	key, err := CleanKey(v)
 	if err != nil {
-		return "", fmt.Errorf("engine.key_env names %s, but it can't hold a working key: %w", name, err)
+		return "", CodedError{Code: CodeEngineKeyMissing, Err: fmt.Errorf("engine.key_env names %s, but it can't hold a working key: %w", name, err)}
 	}
 	return key, nil
 }

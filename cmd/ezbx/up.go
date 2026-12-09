@@ -377,7 +377,7 @@ func chooseEngine(ctx context.Context, cfg *config.Config) (detect.Engine, error
 		return detect.Engine{}, err
 	}
 	if e.URL == "" {
-		return detect.Engine{}, errors.New("no model server is set: put its address in url under [engine] in ezbx.toml, such as url = 'http://127.0.0.1:1234'. ezbx engine detect lists the servers it finds on this computer")
+		return detect.Engine{}, box.CodedError{Code: box.CodeConfigInvalid, Err: errors.New("no model server is set: put its address in url under [engine] in ezbx.toml, such as url = 'http://127.0.0.1:1234'. ezbx engine detect lists the servers it finds on this computer")}
 	}
 	keys := map[string]string{}
 	if e.KeyEnv != "" {
@@ -399,9 +399,15 @@ func chooseEngine(ctx context.Context, cfg *config.Config) (detect.Engine, error
 	}
 	// The server answered, but refused: say so, not "nothing answered".
 	if why := refusedHint(res.Refused, e.KeyEnv); why != "" {
-		return detect.Engine{}, errors.New(why + " (asked with " + api + ")")
+		code := box.CodeEngineKeyMissing
+		for _, r := range res.Refused {
+			if r.KeySent {
+				code = box.CodeEngineKeyRefused
+			}
+		}
+		return detect.Engine{}, box.CodedError{Code: code, Err: errors.New(why + " (asked with " + api + ")")}
 	}
-	return detect.Engine{}, errors.New("Nothing answered at " + e.URL + " with " + api + ". Start the server (and load a model), then try again. If it moved, change url under [engine] in ezbx.toml, or use ezbx engine use --url ADDRESS on a running box")
+	return detect.Engine{}, box.CodedError{Code: box.CodeEngineUnavailable, Err: errors.New("Nothing answered at " + e.URL + " with " + api + ". Start the server (and load a model), then try again. If it moved, change url under [engine] in ezbx.toml, or use ezbx engine use --url ADDRESS on a running box")}
 }
 
 // refusedHint explains an address that answered 401 or 403. keyEnv names
