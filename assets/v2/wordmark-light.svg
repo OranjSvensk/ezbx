@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 112" width="290" height="112" role="img" aria-label="ezbx">
+  <title>ezbx</title>
+  <g transform="translate(10 -2) scale(.72)" fill="none" stroke="#1F2328" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M80 23 L130 50 L130 110 L80 137 L30 110 L30 50 Z"/>
+    <path d="M30 50 L80 77 L130 50"/>
+    <path d="M80 77 V137"/>
+    <path d="M44 72 L61 87 L44 96"/>
+    <path d="M95 112 L115 101" stroke="#2496ED"/>
+  </g>
+  <text x="124" y="76" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="58" font-weight="600" letter-spacing="-2" fill="#1F2328">ezbx</text>
+</svg>
