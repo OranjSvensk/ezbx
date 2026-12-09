@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - probatio/linux-pilot
   workflow_dispatch:
 
 permissions:
