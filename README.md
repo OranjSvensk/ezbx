@@ -73,7 +73,7 @@ Before `1.0.0`, the focus is the ezbx runtime, platform support, and reliability
 **v1.0.0**
 
 - A Winget package for Windows, beside Scoop.
-- Model server keys on native Linux: confirm the gateway can read a key file and the admin token that only you can read, and test a real model server started with a key ([open question](docs/isolation-test.md)).
+- Model server keys on native Linux: confirm the gateway can read a key file and the admin token that only you can read, and test a real model server started with a key. Done on `main`, with a keyed llama.cpp server on native Docker Engine ([results](docs/isolation-test.md#a-real-model-server-with-a-key-on-native-linux-2026-12-08)); Docker Desktop for Linux and SELinux hosts are not verified yet.
 - A stable runtime contract: `contractVersion` 1 carries into `1.x`, and the pinning advice for programs that drive ezbx moves from `<1.0.0` to `<2.0.0` ([docs/runtime-contract.md](docs/runtime-contract.md)).
 - Contribution guidelines and a pull request review process.
 - No third-party dependencies: ezbx reads and writes TOML, JSON and YAML with its own `internal/format` package. Done on `main`: it replaced BurntSushi/toml, passes the official toml-test suite for TOML 1.1, and was checked against BurntSushi/toml by fuzzing before the switch.
@@ -83,7 +83,8 @@ Before `1.0.0`, the focus is the ezbx runtime, platform support, and reliability
 - The macOS pilot: run and verify ezbx on a Mac with Docker Desktop. It moved past `1.0.0` because GitHub's Apple Silicon runners can't run Docker, so it needs testing on a real Mac. macOS stays experimental until then; the `arm64` harness builds it needs are done.
 - Cloud API keys through the gateway, kept out of the box like local keys.
 - More built-in harnesses, and registering your own.
-- A tray or GUI front end, other container runtimes, and a tool-calling self-test for models.
+- A friendlier way in for people who just want to run a local model more safely: a simple graphical interface and tray, with a clear layout and plain choices, beside the CLI and terminal mode, which stay for technical users.
+- Other container runtimes, and a tool-calling self-test for models.
 
 ## Releases
 

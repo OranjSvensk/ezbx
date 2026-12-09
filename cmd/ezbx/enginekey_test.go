@@ -74,12 +74,28 @@ func TestChooseEngineChecksTheKeyFirst(t *testing.T) {
 	}
 }
 
+// A key copied with a trailing line break (echo, an editor, a Windows
+// file) works: the start-up check cleans it as the key file does.
+func TestChooseEngineCleansTheKey(t *testing.T) {
+	srv, _ := lockedEngine(t)
+	for _, v := range []string{testKey + "\n", testKey + "\r\n"} {
+		t.Setenv("EZBX_TEST_KEY", v)
+		if _, err := chooseEngine(context.Background(), keyConfig(t, srv.URL, "EZBX_TEST_KEY")); err != nil {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+}
+
 func TestChooseEngineExplainsARefusal(t *testing.T) {
 	srv, _ := lockedEngine(t)
 	t.Setenv("EZBX_TEST_KEY", "kv-docs-wrong")
 	_, err := chooseEngine(context.Background(), keyConfig(t, srv.URL, "EZBX_TEST_KEY"))
 	if err == nil || !strings.Contains(err.Error(), "refused the key in EZBX_TEST_KEY") || strings.Contains(err.Error(), "kv-docs-wrong") {
 		t.Errorf("wrong key: %v", err)
+	}
+	// The server answered, so the message mustn't say nothing did.
+	if err != nil && strings.Contains(err.Error(), "Nothing answered") {
+		t.Errorf("a refusal reads as no answer: %v", err)
 	}
 
 	_, err = chooseEngine(context.Background(), keyConfig(t, srv.URL, ""))

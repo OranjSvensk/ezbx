@@ -99,8 +99,8 @@ func (r *Runner) Up(ctx context.Context, p Plan) (upErr error) {
 			getenv = os.Getenv
 		}
 		var err error
-		if key, err = CleanKey(getenv(p.KeyEnv)); err != nil {
-			return fmt.Errorf("the engine key in the environment variable %s: %w", p.KeyEnv, err)
+		if key, err = KeyFromEnv(p.KeyEnv, getenv); err != nil {
+			return err
 		}
 	}
 	boardKey, err := r.boardKey(p)

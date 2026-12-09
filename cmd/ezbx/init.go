@@ -340,14 +340,14 @@ func gatherFacts(ctx context.Context, existing *config.Config, o setup.Options, 
 	if o.URL != "" {
 		urls = append(urls, o.URL)
 		if o.KeyEnv != "" {
-			keys[o.URL] = os.Getenv(o.KeyEnv)
+			keys[o.URL], _ = box.KeyFromEnv(o.KeyEnv, os.Getenv)
 		}
 	}
 	if existing != nil && existing.Engine.URL != "" {
 		u := existing.Engine.URL
 		urls = append(urls, u)
 		if _, given := keys[u]; !given && existing.Engine.KeyEnv != "" {
-			keys[u] = os.Getenv(existing.Engine.KeyEnv)
+			keys[u], _ = box.KeyFromEnv(existing.Engine.KeyEnv, os.Getenv)
 		}
 	}
 	sort.Strings(urls)
