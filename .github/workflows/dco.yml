@@ -1,0 +1,27 @@
+name: DCO
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  signoff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Pinned to an exact commit, so a moved tag cannot change what runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the pull request's commits and its base
+          persist-credentials: false
+      - name: Test the checker itself
+        run: sh scripts/dco-check-test.sh
+      - name: Check every commit is signed off
+        env:
+          # Passed as variables, not pasted into the script, so a branch
+          # name can't inject shell code.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/dco-check.sh "$BASE_SHA..$HEAD_SHA"
