@@ -9,7 +9,7 @@
 
 ezbx is a one-command setup for running AI coding and agent tools inside a sandboxed container, while the model itself keeps running on your own machine.
 
-> **Status: early release (`v0.8.0`).** All seven harnesses (Pi, OpenCode, oh-my-pi, Codex CLI, Claude Code, Hermes Agent and OpenClaw) are verified end to end on Windows 11 with Docker Desktop and a local model server. The native Linux pilot verifies text completions for all seven on Ubuntu 24.04 and 26.04 `amd64` and on Ubuntu 24.04 `arm64`, with local Docker Engine and a fake model server. Other programs can drive ezbx through a JSON contract and follow box activity with live events and recent replay. Boxed agents can use an optional route to a local MCP board. See the [runtime contract](docs/runtime-contract.md) and [isolation results](docs/isolation-test.md).
+> **Status: `v1.0.0`.** All seven harnesses (Pi, OpenCode, oh-my-pi, Codex CLI, Claude Code, Hermes Agent and OpenClaw) are verified end to end on Windows 11 with Docker Desktop and a local model server. The native Linux pilot verifies text completions for all seven on Ubuntu 24.04 and 26.04 `amd64` and on Ubuntu 24.04 `arm64`, with local Docker Engine and a fake model server. Other programs can drive ezbx through a JSON contract and follow box activity with live events and recent replay. Boxed agents can use an optional route to a local MCP board. See the [runtime contract](docs/runtime-contract.md) and [isolation results](docs/isolation-test.md).
 
 ```text
 # Scoop (Windows):
@@ -17,7 +17,7 @@ scoop bucket add ezbx https://github.com/OranjSvensk/scoop-bucket
 scoop install ezbx
 
 # Or install with Go 1.27+ (or download a binary from Releases):
-go install github.com/OranjSvensk/ezbx/cmd/ezbx@v0.8.0
+go install github.com/OranjSvensk/ezbx/cmd/ezbx@v1.0.0
 ezbx --version
 ezbx init                 # asks the questions, shows the plan, builds and starts the box
 ezbx shell pi             # opens Pi in the box (or opencode, omp, codex, claude, hermes, openclaw)
@@ -62,23 +62,18 @@ New here? Read the step-by-step guide in [docs/getting-started.md](docs/getting-
 
 ## What's next
 
-Before `1.0.0`, the focus is the ezbx runtime, platform support, and reliability for the seven established harnesses. New built-in harnesses and support for registering custom harnesses are planned for after `1.0.0`.
+`1.0.0` kept the seven established harnesses and put the ezbx runtime, platform support and reliability first. New built-in harnesses and registering your own come next.
 
-### Road to 1.0.0
+### What 1.0.0 delivered
 
-**v0.9.0**
+- All seven harnesses on `arm64`: each lockfile pins the `amd64` and `arm64` builds side by side, and the install picks the one for the build's CPU. Verified in the `arm64` CI pilot.
+- Model server keys on native Linux: the gateway runs as your account, so it can read a key file and the admin token that only you can read. Tested with a keyed llama.cpp server on native Docker Engine ([results](docs/isolation-test.md#a-real-model-server-with-a-key-on-native-linux-2026-12-08)); Docker Desktop for Linux and SELinux hosts are not verified yet.
+- A stable runtime contract: `contractVersion` 1 carries through every `1.x` release, so programs that drive ezbx can pin `<2.0.0`. The contract says what stays the same and what may be added, and the `error-codes-v2` feature adds specific codes for config and model server failures ([docs/runtime-contract.md](docs/runtime-contract.md#5-stability-in-1x)).
+- Contribution guidelines, issue and pull request templates, and a DCO sign-off check ([CONTRIBUTING.md](CONTRIBUTING.md)).
+- No third-party dependencies: ezbx reads and writes TOML, JSON and YAML with its own `internal/format` package. It replaced BurntSushi/toml, passes the official toml-test suite for TOML 1.1, and was checked against BurntSushi/toml by fuzzing before the switch.
+- A Winget package for Windows, beside Scoop: submitted to the Windows Package Manager repository, and available once it is reviewed there.
 
-- All seven harnesses on `arm64`: each lockfile pins the `amd64` and `arm64` builds side by side, and the install picks the one for the build's CPU. Done on `main` and verified in the `arm64` CI pilot; it ships in `v0.9.0`.
-
-**v1.0.0**
-
-- A Winget package for Windows, beside Scoop.
-- Model server keys on native Linux: confirm the gateway can read a key file and the admin token that only you can read, and test a real model server started with a key. Done on `main`, with a keyed llama.cpp server on native Docker Engine ([results](docs/isolation-test.md#a-real-model-server-with-a-key-on-native-linux-2026-12-08)); Docker Desktop for Linux and SELinux hosts are not verified yet.
-- A stable runtime contract: `contractVersion` 1 carries into `1.x`, and the pinning advice for programs that drive ezbx moves from `<1.0.0` to `<2.0.0`. Done on `main`: the contract now says what stays the same through `1.x` and what may be added, and the `error-codes-v2` feature adds specific codes for config and model server failures ([docs/runtime-contract.md](docs/runtime-contract.md#5-stability-in-1x)).
-- Contribution guidelines and a pull request review process.
-- No third-party dependencies: ezbx reads and writes TOML, JSON and YAML with its own `internal/format` package. Done on `main`: it replaced BurntSushi/toml, passes the official toml-test suite for TOML 1.1, and was checked against BurntSushi/toml by fuzzing before the switch.
-
-**After 1.0.0**
+### After 1.0.0
 
 - The macOS pilot: run and verify ezbx on a Mac with Docker Desktop. It moved past `1.0.0` because GitHub's Apple Silicon runners can't run Docker, so it needs testing on a real Mac. macOS stays experimental until then; the `arm64` harness builds it needs are done.
 - Cloud API keys through the gateway, kept out of the box like local keys.
@@ -88,7 +83,7 @@ Before `1.0.0`, the focus is the ezbx runtime, platform support, and reliability
 
 ## Releases
 
-`v0.1.0`/`v0.1.1` (setup, the gateway and network switch, snapshots, the harnesses), `v0.2.0` (`allow` mode, more model servers, `reset` with backup), `v0.3.0`/`v0.3.1` (read-only folders with secret masking, model servers by API kind, starter profiles), `v0.4.0` (several boxes, `airgap`, the runtime contract), `v0.5.0` (runtime events, replay, and harness selection of the `default` alias), `v0.5.1` (engine-free airgap startup), `v0.6.0` (native Linux pilot), `v0.6.1` (first-run recovery, gateway events, and OpenCode in the Ubuntu pilot), `v0.6.2` (box recovery, reliable gateway event reads on Windows, and all seven harnesses in the Ubuntu pilot), `v0.7.0` (an opt-in per-box MCP board route and gateway activity events for board calls), `v0.7.1` (Docker Desktop host-alias support for the board route), and `v0.8.0` (gateway log rotation, an optional limit on model requests at once, and an Ubuntu `arm64` pilot). The milestones are in [docs/design.md](docs/design.md), section 12. See [Releases](https://github.com/OranjSvensk/ezbx/releases) for notes and downloads.
+`v0.1.0`/`v0.1.1` (setup, the gateway and network switch, snapshots, the harnesses), `v0.2.0` (`allow` mode, more model servers, `reset` with backup), `v0.3.0`/`v0.3.1` (read-only folders with secret masking, model servers by API kind, starter profiles), `v0.4.0` (several boxes, `airgap`, the runtime contract), `v0.5.0` (runtime events, replay, and harness selection of the `default` alias), `v0.5.1` (engine-free airgap startup), `v0.6.0` (native Linux pilot), `v0.6.1` (first-run recovery, gateway events, and OpenCode in the Ubuntu pilot), `v0.6.2` (box recovery, reliable gateway event reads on Windows, and all seven harnesses in the Ubuntu pilot), `v0.7.0` (an opt-in per-box MCP board route and gateway activity events for board calls), `v0.7.1` (Docker Desktop host-alias support for the board route), `v0.8.0` (gateway log rotation, an optional limit on model requests at once, and an Ubuntu `arm64` pilot), and `v1.0.0` (all seven harnesses on `arm64`, a runtime contract stable for `1.x`, model server keys on native Linux, no third-party dependencies, and contribution guidelines). The milestones are in [docs/design.md](docs/design.md), section 12. See [Releases](https://github.com/OranjSvensk/ezbx/releases) for notes and downloads.
 
 ## Safety note
 

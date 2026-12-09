@@ -39,14 +39,14 @@ scoop bucket add ezbx https://github.com/OranjSvensk/scoop-bucket
 scoop install ezbx
 ```
 
-A Winget package is planned for `1.0.0`.
+A Winget package has been submitted to the Windows Package Manager repository and will be available once it is reviewed there.
 
 Or download a release archive from [GitHub Releases](https://github.com/OranjSvensk/ezbx/releases), unpack `ezbx.exe` (or `ezbx`) onto your `PATH`, and check the SHA-256 checksum in `checksums.txt`.
 
 Or install with Go 1.27 or later:
 
 ```text
-go install github.com/OranjSvensk/ezbx/cmd/ezbx@v0.7.0
+go install github.com/OranjSvensk/ezbx/cmd/ezbx@v1.0.0
 ```
 
 You can also build directly from a clone:

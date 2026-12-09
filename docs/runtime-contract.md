@@ -1,6 +1,6 @@
 # Runtime contract for external callers
 
-> **Status:** v0.4.0 shipped phase 1 with lifecycle commands, status, several boxes and four network modes. v0.5.0 added `events --jsonl`, and v0.5.1 added engine-free startup for airgap boxes. v0.7.0 added the optional board route. Before `1.0.0`, `error-codes-v2` adds specific codes for config and model server failures, and section 5 sets what stays stable through every `1.x` release.
+> **Status:** v0.4.0 shipped phase 1 with lifecycle commands, status, several boxes and four network modes. v0.5.0 added `events --jsonl`, and v0.5.1 added engine-free startup for airgap boxes. v0.7.0 added the optional board route. v1.0.0 added `error-codes-v2`, with specific codes for config and model server failures, and made the contract stable: section 5 sets what stays the same through every `1.x` release.
 
 This document defines the stable CLI and JSON contract between `ezbx` (the sandbox runtime) and external desktop or orchestration programs that drive it. `ezbx` owns container isolation, gateway routing, network enforcement, and snapshots; the caller owns Git worktrees, per-agent branch governance, prompt assembly, and human approvals.
 

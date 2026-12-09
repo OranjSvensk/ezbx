@@ -90,14 +90,18 @@ jobs:
           tag="${GITHUB_REF_NAME}"
           notes_file="$(mktemp)"
           cat <<EOF > "${notes_file}"
-          Early release ${tag}.
+          ezbx ${tag}.
 
-          - **Gateway log rotation:** The request log moves aside to \`gateway.log.1\` at 10 MB, so each box keeps at most about 20 MB of it. \`ezbx net\` reads both files.
-          - **Model requests at once:** The optional \`[gateway] max_model_requests\` setting limits how many model requests each box's gateway sends to the model server at once. The rest wait their turn, and the wait appears as \`queueMs\` in gateway events. See [gateway.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/gateway.md#8a-model-requests-at-once).
-          - **arm64:** Harness manifests list the CPU architectures their pinned installs support. \`ezbx build\` and \`ezbx doctor\` explain when a harness can't run on the Docker engine's architecture. Pi and OpenClaw run on arm64; the other five harnesses are amd64 only for now.
-          - **Runtime contract:** Contract version 1 adds the \`gateway-queue\` capability.
-          - **Verification:** The Linux pilot runs all seven harnesses on Ubuntu 24.04 and 26.04 amd64, and Pi and OpenClaw on Ubuntu 24.04 arm64, through a fake model server. The arm64 job also checks the build refusal for an amd64-only harness. The Linux amd64 release archive runs the Pi acceptance test before publication.
-          - **Roadmap:** v1.0.0 is planned to bring a Winget package, model server keys on native Linux, a stable runtime contract, and contribution guidelines. The macOS pilot comes after v1.0.0.
+          - **arm64:** All seven harnesses now build and run on arm64. Each lockfile pins the amd64 and arm64 builds side by side, and the build installs the one for the Docker engine's CPU.
+          - **Stable runtime contract:** Contract version 1 carries through every 1.x release, so programs that drive ezbx can pin \`<2.0.0\`. The new \`error-codes-v2\` feature adds \`config_invalid\`, \`engine_unavailable\`, \`engine_key_missing\` and \`engine_key_refused\`. See [section 5 of runtime-contract.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/runtime-contract.md#5-stability-in-1x).
+          - **Model server keys on native Linux:** Tested with a real keyed server on native Docker Engine. A key file ending in a line break no longer fails \`start\`, and a refused key is reported as refused.
+          - **No third-party dependencies:** ezbx reads and writes TOML, JSON and YAML with its own package. Its TOML 1.1 parser passes the official toml-test suite and is stricter than the library it replaced.
+          - **Doctor:** The one-token chat check also checks the model server's stamp, and live checks confirm streamed token counts.
+          - **Builds behind a proxy:** \`EZBX_BUILD_CA\` passes a proxy's certificate authority to image builds without storing it in an image.
+          - **Contributing:** Contribution guidelines, issue and pull request templates, and a DCO sign-off check. See [CONTRIBUTING.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/CONTRIBUTING.md).
+          - **Verification:** The Linux pilot runs all seven harnesses on Ubuntu 24.04 and 26.04 amd64 and on Ubuntu 24.04 arm64 through a fake model server. The Linux amd64 release archive runs the Pi acceptance test before publication.
+          - **Windows:** Scoop updates on its own. A Winget package has been submitted and will be available once it is reviewed.
+          - **Roadmap:** The macOS pilot, cloud API keys, more harnesses and a graphical front end come after 1.0.0.
           - **Getting started:** Download an archive below (verify against \`checksums.txt\`) or install with \`go install github.com/OranjSvensk/ezbx/cmd/ezbx@${tag}\`, then see [docs/getting-started.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/getting-started.md).
 
           EOF
