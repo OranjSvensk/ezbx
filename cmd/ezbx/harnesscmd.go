@@ -21,6 +21,7 @@ import (
 
 const harnessUsage = `Usage:
   ezbx harness list [--box NAME] [--json]   the verified harnesses, and which the box has
+  ezbx harness updates [ID...] [--json]     compare verified pins with stable registry releases
   ezbx harness add ID... [--box NAME]        add harnesses to the box in ezbx.toml
   ezbx harness remove ID... [--box NAME]     take harnesses out (at least one stays)
 Then: ezbx build --box NAME, ezbx down and ezbx up.`
@@ -90,6 +91,9 @@ func runHarness(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	verb := args[0]
+	if verb == "updates" {
+		return runHarnessUpdates(args[1:], stdout, stderr, registryClient())
+	}
 	fs := flag.NewFlagSet("harness "+verb, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	cfgFlag := fs.String("config", "", "config file")

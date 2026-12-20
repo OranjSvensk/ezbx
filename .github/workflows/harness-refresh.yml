@@ -1,0 +1,80 @@
+name: Harness refresh
+
+on:
+  schedule:
+    - cron: '23 13 * * 1'
+  workflow_dispatch:
+
+# Reviewing or applying a candidate is a separate maintainer action.
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-refresh
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      harnesses: ${{ steps.stage.outputs.harnesses }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Check pinned registries
+        run: |
+          mkdir -p "${RUNNER_TEMP}/harness-refresh"
+          go run ./cmd/ezbx harness updates --json > "${RUNNER_TEMP}/harness-refresh/versions.json"
+      - name: Stage exact npm lock candidates
+        id: stage
+        run: |
+          python3 scripts/stage-harness-updates.py --report "${RUNNER_TEMP}/harness-refresh/versions.json"
+          go test ./internal/images -run '^TestLockFile$' -update
+          git diff --check
+          git diff --binary -- harnesses ezbx.lock > "${RUNNER_TEMP}/harness-refresh/review.patch"
+          harnesses="$(git diff --name-only -- harnesses | cut -d / -f 2 | sort -u | jq -Rsc 'split("\n") | map(select(length > 0))')"
+          echo "harnesses=${harnesses}" >> "${GITHUB_OUTPUT}"
+      - name: Validate the candidate build inputs
+        run: go test ./...
+      - name: Upload registry report and review patch
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: harness-refresh-review
+          path: ${{ runner.temp }}/harness-refresh/
+          if-no-files-found: error
+          retention-days: 14
+
+  smoke:
+    needs: candidate
+    if: needs.candidate.outputs.harnesses != '' && needs.candidate.outputs.harnesses != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        harness: ${{ fromJSON(needs.candidate.outputs.harnesses) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: harness-refresh-review
+          path: ${{ runner.temp }}/harness-refresh
+      - name: Build and test the candidate in disposable Docker
+        env:
+          PILOT_HARNESS: ${{ matrix.harness }}
+        run: |
+          git apply --check "${RUNNER_TEMP}/harness-refresh/review.patch"
+          git apply "${RUNNER_TEMP}/harness-refresh/review.patch"
+          python3 scripts/test-runtime-events.py --harness "${PILOT_HARNESS}"

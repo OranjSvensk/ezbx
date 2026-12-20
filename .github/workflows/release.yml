@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
+      - name: Confirm exact harness pins were verified
+        run: python3 scripts/stage-harness-updates.py --check-release
       - name: Check formatting
         run: test -z "$(gofmt -l .)"
       - name: Vet
@@ -105,4 +107,7 @@ jobs:
           - **Getting started:** Download an archive below (verify against \`checksums.txt\`) or install with \`go install github.com/OranjSvensk/ezbx/cmd/ezbx@${tag}\`, then see [docs/getting-started.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/getting-started.md).
 
           EOF
+          if [ -f "docs/releases/${tag}.md" ]; then
+            cp "docs/releases/${tag}.md" "${notes_file}"
+          fi
           gh release create "${tag}" dist/* --title "ezbx ${tag}" --notes-file "${notes_file}" --generate-notes

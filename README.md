@@ -64,6 +64,14 @@ New here? Read the step-by-step guide in [docs/getting-started.md](docs/getting-
 
 `1.0.0` kept the seven established harnesses and put the ezbx runtime, platform support and reliability first. New built-in harnesses and registering your own come next.
 
+### Check harness updates
+
+`ezbx harness updates` compares the exact pins in your ezbx binary against
+the stable releases of its verified harnesses. It doesn't install anything or
+touch a box. The scheduled repository job stages reviewable npm lock updates
+instead of letting a moving registry tag change a running installation.
+See the [harness update workflow](docs/harness-updates.md).
+
 ### What 1.0.0 delivered
 
 - All seven harnesses on `arm64`: each lockfile pins the `amd64` and `arm64` builds side by side, and the install picks the one for the build's CPU. Verified in the `arm64` CI pilot.
