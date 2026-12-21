@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -40,15 +42,36 @@ func TestRegistryVersionStableNumeric(t *testing.T) {
 }
 
 func TestHarnessUpdateRegistryExactNamesAndReport(t *testing.T) {
+	// The refresh workflow runs these tests after staging new pins. Compare
+	// against fixture versions generated from the catalog under test.
+	known, err := verifiedHarnesses()
+	if err != nil {
+		t.Fatal(err)
+	}
+	codex, codexOK := harness.Find(known, "codex")
+	hermes, hermesOK := harness.Find(known, "hermes")
+	if !codexOK || !hermesOK {
+		t.Fatal("expected Codex and Hermes in the verified catalog")
+	}
+	parts := strings.SplitN(codex.Install.Version, ".", 3)
+	if len(parts) != 3 {
+		t.Fatal("expected a three-part Codex pin")
+	}
+	patch, err := strconv.ParseUint(parts[2], 10, 64)
+	if err != nil || patch == ^uint64(0) {
+		t.Fatal("expected an incrementable Codex patch version")
+	}
+	latestCodex := fmt.Sprintf("%s.%s.%d", parts[0], parts[1], patch+1)
+
 	client := registryStub(func(r *http.Request) (*http.Response, error) {
 		if r.Method != http.MethodGet || r.URL.Scheme != "https" {
 			t.Errorf("unexpected registry request: %v", r)
 		}
 		switch r.URL.String() {
 		case "https://registry.npmjs.org/-/package/@openai%2Fcodex/dist-tags":
-			return registryReply(`{"next":"5.0.0","latest":"0.171.1"}`, 200), nil
+			return registryReply(fmt.Sprintf(`{"next":"999.0.0","latest":%q}`, latestCodex), 200), nil
 		case "https://pypi.org/pypi/hermes-agent/json":
-			return registryReply(`{"info":{"name":"hermes_agent","version":"0.19.0"},"urls":[{"yanked":false}]}`, 200), nil
+			return registryReply(fmt.Sprintf(`{"info":{"name":"hermes_agent","version":%q},"urls":[{"yanked":false}]}`, hermes.Install.Version), 200), nil
 		default:
 			t.Errorf("unexpected registry url: %s", r.URL)
 			return registryReply("{}", 404), nil
@@ -63,7 +86,8 @@ func TestHarnessUpdateRegistryExactNamesAndReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(rows) != 2 || rows[0].ID != "codex" || rows[0].Status != "update_available" ||
-		rows[0].Latest != "0.171.1" || rows[1].ID != "hermes" || rows[1].Status != "up_to_date" ||
+		rows[0].Pinned != codex.Install.Version || rows[0].Latest != latestCodex ||
+		rows[1].ID != "hermes" || rows[1].Status != "up_to_date" || rows[1].Latest != hermes.Install.Version ||
 		!strings.Contains(rows[1].Detail, "GitHub") {
 		t.Fatalf("unexpected rows: %+v", rows)
 	}
