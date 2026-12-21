@@ -583,3 +583,43 @@ func TestBuildExtraCA(t *testing.T) {
 		}
 	}
 }
+
+func TestHermesPrivateRuntime(t *testing.T) {
+	hs, err := harness.LoadFS(harnesses.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat, err := tools.Load(catalog.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range hs {
+		if m.Verified.Status != "verified" {
+			continue
+		}
+		box, err := Box(ezbx.Source, []harness.Manifest{m}, cat, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		enabled := strings.Contains(strings.Join(box.BuildArgs(), " "), "HARNESS_STAGE=with-hermes")
+		if enabled != (m.ID == "hermes") {
+			t.Errorf("unexpected private runtime selection for %s", m.ID)
+		}
+		if !enabled {
+			continue
+		}
+		script, err := ezbx.Source.ReadFile("harnesses/hermes/install.sh")
+		if err != nil {
+			t.Fatal(err)
+		}
+		lock, err := ezbx.Source.ReadFile("harnesses/hermes/requirements.lock")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.Install.Tag != "v"+m.Install.Version || !regexp.MustCompile("^[0-9a-f]{40}$").MatchString(m.Install.Commit) ||
+			!strings.Contains(string(script), "commit="+m.Install.Commit+"\n") ||
+			!strings.Contains(string(lock), "\nhermes-agent=="+m.Install.WheelVersion+" --hash=sha256:") {
+			t.Error("Hermes source or wheel pin disagrees with the manifest")
+		}
+	}
+}

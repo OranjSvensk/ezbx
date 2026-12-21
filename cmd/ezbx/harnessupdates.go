@@ -81,6 +81,11 @@ func checkHarnessUpdate(ctx context.Context, client registryGetter, m harness.Ma
 			target = "https://registry.npmjs.org/-/package/" + url.PathEscape(row.Package) + "/dist-tags"
 		}
 	case "pip":
+		if m.ID == "hermes" && m.Install.Tag != "" {
+			row.Registry = "github"
+			target = "https://api.github.com/repos/NousResearch/hermes-agent/releases/latest"
+			break
+		}
 		row.Registry = "pypi"
 		if pipRegistryName.MatchString(row.Package) {
 			target = "https://pypi.org/pypi/" + url.PathEscape(row.Package) + "/json"
@@ -116,8 +121,11 @@ func checkHarnessUpdate(ctx context.Context, client registryGetter, m harness.Ma
 		return row
 	}
 	var metadata struct {
-		Latest string `json:"latest"`
-		Info   struct {
+		Tag        string `json:"tag_name"`
+		Draft      bool   `json:"draft"`
+		Prerelease bool   `json:"prerelease"`
+		Latest     string `json:"latest"`
+		Info       struct {
 			Name    string `json:"name"`
 			Version string `json:"version"`
 		} `json:"info"`
@@ -130,6 +138,14 @@ func checkHarnessUpdate(ctx context.Context, client registryGetter, m harness.Ma
 		return row
 	}
 	latest := metadata.Latest
+	if row.Registry == "github" {
+		if metadata.Draft || metadata.Prerelease || !strings.HasPrefix(metadata.Tag, "v") {
+			row.Detail = "GitHub did not return a stable release tag."
+			return row
+		}
+		latest = strings.TrimPrefix(metadata.Tag, "v")
+		row.Detail = "GitHub release tag. The bundled wheel metadata version is " + m.Install.WheelVersion + "."
+	}
 	if row.Registry == "pypi" {
 		latest = metadata.Info.Version
 		canonical := func(n string) string {
@@ -159,9 +175,7 @@ func checkHarnessUpdate(ctx context.Context, client registryGetter, m harness.Ma
 	default:
 		row.Status = "pinned_ahead"
 	}
-	if row.Registry == "pypi" && row.Package == "hermes-agent" {
-		row.Detail = "PyPI only; upstream GitHub CLI releases are separate and are not candidates."
-	}
+
 	return row
 }
 

@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    paths:
+      - 'harnesses/hermes/**'
   workflow_dispatch:
 
 permissions:
@@ -16,25 +19,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-26.04]
-        harness: [pi, opencode, omp, codex, claude, hermes, openclaw]
-        # arm64: every harness, on Ubuntu 24.04 only, since GitHub has no
-        # Ubuntu 26.04 arm64 runner.
-        include:
-          - runner: ubuntu-24.04-arm
-            harness: pi
-          - runner: ubuntu-24.04-arm
-            harness: opencode
-          - runner: ubuntu-24.04-arm
-            harness: omp
-          - runner: ubuntu-24.04-arm
-            harness: codex
-          - runner: ubuntu-24.04-arm
-            harness: claude
-          - runner: ubuntu-24.04-arm
-            harness: hermes
-          - runner: ubuntu-24.04-arm
-            harness: openclaw
+        # Test Hermes changes before certification. Keep the full pilot
+        # for main and manual runs, including Ubuntu 26.04 on amd64.
+        runner: [ubuntu-24.04, ubuntu-26.04, ubuntu-24.04-arm]
+        harness: ${{ fromJSON(github.event_name == 'pull_request' && '["hermes"]' || '["pi","opencode","omp","codex","claude","hermes","openclaw"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

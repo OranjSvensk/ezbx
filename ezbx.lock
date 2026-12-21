@@ -17,6 +17,7 @@ GO_IMAGE = "golang:1.27.4@sha256:205c7636d74e0ffbe3d007162df7d74f859f5a8c8322dfb
 [images.box]
 dockerfile = "docker/box.Dockerfile"
 NODE_IMAGE = "node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54"
+HERMES_IMAGE = "python:3.14-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85"
 
 [harnesses.claude]
 type = "npm"
@@ -39,10 +40,13 @@ tools = ["ripgrep"]
 [harnesses.hermes]
 type = "pip"
 package = "hermes-agent"
-version = "0.19.0"
-verified = "verified"
+version = "1.0.8"
+verified = "pending"
+tag = "v1.0.8"
+commit = "a6a705983d77be85fa50121eb5f7768f4f6c321d"
+wheel_version = "1.0.6"
 lockfile = "harnesses/hermes/requirements.lock"
-lockfile_sha256 = "db66a1661e69fd4c21f03cb0204c199855e5ab81900af94389c026a6106a2568"
+lockfile_sha256 = "c6836a7b7975d24db6a1ddb906103dfa33df198b45539b46f114fd554d97895f"
 tools = ["python3", "ripgrep"]
 
 [harnesses.omp]

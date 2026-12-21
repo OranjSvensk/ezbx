@@ -38,11 +38,14 @@ type Manifest struct {
 
 // Install says how the harness is installed.
 type Install struct {
-	Type     string `json:"type"`
-	Package  string `json:"package"`
-	Version  string `json:"version"`
-	Script   string `json:"script"`
-	Lockfile string `json:"lockfile"`
+	Type         string `json:"type"`
+	Package      string `json:"package"`
+	Version      string `json:"version"`
+	Script       string `json:"script"`
+	Lockfile     string `json:"lockfile"`
+	Tag          string `json:"tag,omitempty"`
+	Commit       string `json:"commit,omitempty"`
+	WheelVersion string `json:"wheelVersion,omitempty"`
 }
 
 // ConfigFile is one file to generate inside the box. Content is a JSON

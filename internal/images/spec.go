@@ -120,6 +120,9 @@ func Box(src fs.FS, hs []harness.Manifest, cat *tools.Catalog, chosen []string) 
 		},
 		Labels: [][2]string{{ToolsLabel, strings.Join(sel.IDs(), ",")}, {HarnessesLabel, strings.Join(ids, ",")}},
 	}
+	if contains(ids, "hermes") {
+		s.Args = append(s.Args, [2]string{"HARNESS_STAGE", "with-hermes"})
+	}
 	return s.finish()
 }
 

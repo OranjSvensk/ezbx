@@ -21,6 +21,7 @@ import (
 
 const harnessUsage = `Usage:
   ezbx harness list [--box NAME] [--json]   the verified harnesses, and which the box has
+  ezbx harness update --box NAME            build with the pins in this ezbx release, without restarting
   ezbx harness updates [ID...] [--json]     compare verified pins with stable registry releases
   ezbx harness add ID... [--box NAME]        add harnesses to the box in ezbx.toml
   ezbx harness remove ID... [--box NAME]     take harnesses out (at least one stays)
@@ -91,6 +92,21 @@ func runHarness(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	verb := args[0]
+	if verb == "update" {
+		fs := flag.NewFlagSet("harness update", flag.ContinueOnError)
+		fs.SetOutput(stderr)
+		box := fs.String("box", "", "box to update")
+		configFile := fs.String("config", "", "config file")
+		if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 || strings.TrimSpace(*box) == "" {
+			fmt.Fprintln(stderr, "Usage: ezbx harness update --box NAME [--config FILE]")
+			return 2
+		}
+		code := runBuild([]string{"--box=" + *box, "--config=" + *configFile}, stdout, stderr)
+		if code == 0 {
+			fmt.Fprintln(stdout, "Prepared the harness pins bundled with this ezbx version. Restart the box with ezbx down and ezbx up when ready.")
+		}
+		return code
+	}
 	if verb == "updates" {
 		return runHarnessUpdates(args[1:], stdout, stderr, registryClient())
 	}
