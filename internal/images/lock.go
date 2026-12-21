@@ -29,11 +29,15 @@ func BaseImages(src fs.FS, dockerfile string) ([][2]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	stageDefault := false
 	args := map[string]string{}
 	stages := map[string]bool{"scratch": true}
 	var bases [][2]string
 	for n, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
+		if line == "ARG HARNESS_STAGE=base" {
+			stageDefault = true
+		}
 		if m := argImage.FindStringSubmatch(line); m != nil {
 			if !digestRef.MatchString(m[2]) {
 				return nil, fmt.Errorf("%s line %d: %s must be pinned by digest (name:tag@sha256:...)", dockerfile, n+1, m[1])
@@ -48,6 +52,7 @@ func BaseImages(src fs.FS, dockerfile string) ([][2]string, error) {
 		}
 		ref := m[1]
 		switch {
+		case ref == "${HARNESS_STAGE}" && stageDefault && stages["base"] && stages["with-hermes"]:
 		case stages[strings.ToLower(ref)]:
 		case digestRef.MatchString(ref):
 			bases = append(bases, [2]string{"FROM", ref})
@@ -96,8 +101,15 @@ version = 1
 	sorted := append([]harness.Manifest(nil), hs...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
 	for _, m := range sorted {
+		status := m.Verified.Status
+		if m.Verified.Reverify {
+			status = "pending"
+		}
 		fmt.Fprintf(&b, "\n[harnesses.%s]\ntype = %s\npackage = %s\nversion = %s\nverified = %s\n",
-			m.ID, strconv.Quote(m.Install.Type), strconv.Quote(m.Install.Package), strconv.Quote(m.Install.Version), strconv.Quote(m.Verified.Status))
+			m.ID, strconv.Quote(m.Install.Type), strconv.Quote(m.Install.Package), strconv.Quote(m.Install.Version), strconv.Quote(status))
+		if m.Install.Tag != "" {
+			fmt.Fprintf(&b, "tag = %q\ncommit = %q\nwheel_version = %q\n", m.Install.Tag, m.Install.Commit, m.Install.WheelVersion)
+		}
 		if m.Install.Lockfile != "" {
 			file := "harnesses/" + m.ID + "/" + m.Install.Lockfile
 			sum, err := fileSHA256(src, file)

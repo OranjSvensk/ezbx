@@ -14,6 +14,25 @@
 # same base. The value is listed in ezbx.lock.
 ARG NODE_IMAGE=node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
 
+ARG HERMES_IMAGE=python:3.14-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85
+ARG HARNESS_STAGE=base
+
+# BuildKit skips this branch for boxes without Hermes.
+FROM ${HERMES_IMAGE} AS hermes-fetch
+WORKDIR /tmp
+COPY harnesses/hermes/ /tmp/
+USER nobody
+ENV HOME=/tmp PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN --mount=type=secret,id=ezbx_extra_ca,mode=0444 --mount=type=tmpfs,target=/tmp/certs sh install.sh fetch
+
+FROM hermes-fetch AS hermes-wheel
+RUN --network=none sh install.sh build
+
+# Only the wheel crosses from the source build into the clean installer.
+FROM hermes-fetch AS hermes
+COPY --from=hermes-wheel /tmp/deps/hermes_agent-*.whl /tmp/deps/
+RUN --network=none sh install.sh install
+
 FROM ${NODE_IMAGE} AS base
 # Debian packages come from the dated snapshot the base image was made from,
 # which its apt sources name in a comment. So the base digest also fixes
@@ -33,46 +52,31 @@ RUN f=/etc/apt/sources.list.d/debian.sources \
 # the build files hold only those harnesses' folders. Each install script
 # leaves its command in bin/ in its folder, and the command must answer
 # --version.
-FROM base AS harnesses
+FROM base AS with-hermes
+COPY --from=hermes /tmp/output /build/hermes
+
+FROM ${HARNESS_STAGE} AS harnesses
 ARG HARNESS_COMMANDS=""
-RUN mkdir /build && chown node:node /build
+RUN mkdir -p /build && chown node:node /build
 WORKDIR /build
 COPY --chown=node:node harnesses/ ./
-# apt fetches over plain HTTP. Given EZBX_BUILD_CA (docs/build.md), it uses
-# HTTPS through a copy of the sources in /tmp/ezbx-apt instead, for a proxy
-# that only passes HTTPS; the image's own sources are left as they are.
-RUN --mount=type=secret,id=ezbx_extra_ca,mode=0444 \
-    if ls */requirements.lock >/dev/null 2>&1; then \
-      ca=/run/secrets/ezbx_extra_ca; apt="apt-get"; \
-      if [ -s "$ca" ]; then \
-        mkdir /tmp/ezbx-apt \
-        && sed 's|^URIs: http://snapshot\.debian\.org/|URIs: https://snapshot.debian.org/|' /etc/apt/sources.list.d/debian.sources > /tmp/ezbx-apt/debian.sources \
-        && apt="apt-get -o Dir::Etc::SourceParts=/tmp/ezbx-apt -o Acquire::https::CAInfo=$ca"; \
-      fi \
-      && $apt update \
-      && $apt install -y --no-install-recommends ca-certificates python3 python3-pip \
-      && rm -rf /var/lib/apt/lists/*; \
-    fi \
- && rm -rf /tmp/ezbx-apt
 # Behind a proxy that signs HTTPS with its own authority, ezbx build hands
 # that authority in as a build secret (EZBX_BUILD_CA, docs/build.md), for
-# npm (NODE_EXTRA_CA_CERTS) and pip (PIP_CERT, joined to the system bundle).
-# A secret mount is never stored in a layer, this stage's /tmp is not copied
-# into the final image, and the joined bundle is removed anyway.
+# npm (NODE_EXTRA_CA_CERTS). Hermes handles its own CA in the fetch stage.
+# A secret mount is never stored in a layer, and the joined Python CA
+# bundle lives on tmpfs.
 USER node
 RUN --mount=type=secret,id=ezbx_extra_ca,mode=0444 \
     ca=/run/secrets/ezbx_extra_ca; \
     if [ -s "$ca" ]; then \
-      { cat /etc/ssl/certs/ca-certificates.crt 2>/dev/null; cat "$ca"; } > /tmp/ezbx-ca.pem \
-      && export NODE_EXTRA_CA_CERTS="$ca" PIP_CERT=/tmp/ezbx-ca.pem; \
+      export NODE_EXTRA_CA_CERTS="$ca"; \
     fi \
  && test -n "$HARNESS_COMMANDS" \
  && for h in $HARNESS_COMMANDS; do \
       id="${h%%=*}"; cmd="${h#*=}"; \
-      (cd "$id" && sh install.sh) || exit 1; \
+      if [ "$id" != hermes ]; then (cd "$id" && sh install.sh) || exit 1; fi; \
       "$id/bin/$cmd" --version >/dev/null || { echo "harness $id: $id/bin/$cmd --version failed" >&2; exit 1; }; \
-    done \
- && rm -f /tmp/ezbx-ca.pem
+    done
 
 FROM base
 # The chosen tools, as Debian package names, the commands they must provide

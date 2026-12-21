@@ -70,8 +70,8 @@ func TestHarnessUpdateRegistryExactNamesAndReport(t *testing.T) {
 		switch r.URL.String() {
 		case "https://registry.npmjs.org/-/package/@openai%2Fcodex/dist-tags":
 			return registryReply(fmt.Sprintf(`{"next":"999.0.0","latest":%q}`, latestCodex), 200), nil
-		case "https://pypi.org/pypi/hermes-agent/json":
-			return registryReply(fmt.Sprintf(`{"info":{"name":"hermes_agent","version":%q},"urls":[{"yanked":false}]}`, hermes.Install.Version), 200), nil
+		case "https://api.github.com/repos/NousResearch/hermes-agent/releases/latest":
+			return registryReply(fmt.Sprintf(`{"tag_name":%q}`, hermes.Install.Tag), 200), nil
 		default:
 			t.Errorf("unexpected registry url: %s", r.URL)
 			return registryReply("{}", 404), nil

@@ -70,7 +70,9 @@ New here? Read the step-by-step guide in [docs/getting-started.md](docs/getting-
 the stable releases of its verified harnesses. It doesn't install anything or
 touch a box. The scheduled repository job stages reviewable npm lock updates
 instead of letting a moving registry tag change a running installation.
-See the [harness update workflow](docs/harness-updates.md).
+After installing a new ezbx release, run `ezbx harness update --box NAME`
+to prepare its pinned versions for all selected harnesses. Restart the box
+when ready to switch. See the [harness update workflow](docs/harness-updates.md).
 
 ### What 1.0.0 delivered
 

@@ -137,3 +137,12 @@ func TestOnlyVerified(t *testing.T) {
 		t.Errorf("%v", ids)
 	}
 }
+
+func TestHarnessUpdateRequiresOneBoxAndNeverPrunes(t *testing.T) {
+	for _, args := range [][]string{{"update"}, {"update", "--box", ""}, {"update", "--box", "example", "--prune"}, {"update", "--box", "example", "pi"}} {
+		var out bytes.Buffer
+		if code := runHarness(args, &out, &out); code != 2 {
+			t.Fatalf("%v: code %d, %s", args, code, out.String())
+		}
+	}
+}

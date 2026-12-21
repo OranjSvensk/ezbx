@@ -446,7 +446,7 @@ def exercise(folder, harness, ezbx=None):
         before = image_tags()
         print(f"Building the pinned {harness} and gateway images", flush=True)
         try:
-            cli("build", "--box", name, capture=False)
+            cli("harness", "update", "--box", name, capture=False)
         finally:
             image_record = folder / "home" / "images.json"
             if image_record.exists():
@@ -546,6 +546,28 @@ fs.writeFileSync('/workspace/created.txt', 'workspace is writable');
         stream.expect("exec.exited", name)
         activity.expect("gateway.request", name, lambda data: data["endpoint"] == endpoint and data["status"] == 200)
         print(f"Passed {harness} completion through the fake engine via {endpoint}", flush=True)
+
+        if harness == "hermes":
+            help_text = result("exec", "--", "hermes", "chat", "--help")["data"]
+            check(help_text["exitCode"] == 0 and all(flag in help_text["stdout"] for flag in
+                  ("stream-json", "--max-turns", "--ignore-rules")), "missing Hermes chat flags")
+            stream.expect("exec.started", name)
+            stream.expect("exec.exited", name)
+            chat = result("exec", "--timeout", "90s", "--", "hermes", "chat", "--format",
+                          "stream-json", "--max-turns", "1", "--ignore-rules", "-q", "say hi")["data"]
+            check(chat["exitCode"] == 0, f"structured chat failed: {chat}")
+            records = [json.loads(line) for line in chat["stdout"].splitlines()]
+            # v1.0.8 assigns the session ID after emitting init.
+            chunks = records[1:-1]
+            check(len(chunks) > 1 and records[0]["type"] == "system" and records[0]["subtype"] == "init"
+                  and all(r["type"] == "text" and r["text"] for r in chunks)
+                  and "".join(r["text"] for r in chunks) == FAKE_REPLY
+                  and records[-1]["type"] == "result" and records[-1]["exit_code"] == 0
+                  and records[-1]["session_id"] and records[-1]["text"] == FAKE_REPLY, f"bad stream: {records}")
+            stream.expect("exec.started", name)
+            stream.expect("exec.exited", name)
+            activity.expect("gateway.request", name, lambda data: data["endpoint"] == endpoint and data["status"] == 200)
+            print("Passed Hermes chat flags and structured init, text and result", flush=True)
 
         if harness == "pi":
             request = exercise_gateway_consumer(ezbx, env, name, result, stream, activity, request, blocked)
