@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Starter profiles
 
 Starter profiles are ready-made combinations of harnesses, built-in tools, network mode and allowed hosts that `ezbx init` offers when setting up a new box.

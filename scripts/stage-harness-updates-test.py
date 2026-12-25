@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 import json
 from pathlib import Path
 import runpy

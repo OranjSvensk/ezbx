@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 # ezbx box image: Node, git, the box's harnesses and the chosen tools, for
 # an unprivileged user.
 #

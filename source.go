@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package ezbx carries ezbx's own build files inside the ezbx program: the
 // Dockerfiles, the harness and tool files, and the Go source the gateway
 // image is compiled from. So ezbx build works without a copy of the

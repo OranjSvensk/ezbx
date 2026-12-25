@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package format reads and writes ezbx's structured text formats without
 // third-party code: TOML (ezbx.toml, and config files written for
 // harnesses), JSON (manifests and catalogues) and YAML (written only).

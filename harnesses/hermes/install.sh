@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 # Run only in the disposable Python stage. Only fetch has network access.
 set -eu
 commit=a6a705983d77be85fa50121eb5f7768f4f6c321d

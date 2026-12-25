@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 package main
 
 // ezbx create, start and stop: the contract's names for adding a box to

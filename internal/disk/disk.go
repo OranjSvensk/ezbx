@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package disk reports free disk space, for the warning ezbx init shows
 // before it builds images. See docs/init-flow.md, step 0.
 package disk

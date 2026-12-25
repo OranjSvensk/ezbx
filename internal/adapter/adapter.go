@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package adapter loads and checks the API kind files
 // (providers/<id>/adapter.json): how ezbx recognises a model server by the
 // API it speaks, and where it reads model facts. See docs/engine-adapters.md.

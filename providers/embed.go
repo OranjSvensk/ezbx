@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package providers carries the engine adapter files inside the ezbx program,
 // so the finished binary works without any files beside it.
 package providers

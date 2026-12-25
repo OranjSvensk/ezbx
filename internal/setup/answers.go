@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package setup is the logic of ezbx init: the questions, their defaults,
 // the plan shown before anything changes, and the config file it writes.
 // Everything with side effects (Docker, files, detection) stays in the

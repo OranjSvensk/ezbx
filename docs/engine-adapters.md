@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Model servers and API kinds (schema 1)
 
 ezbx doesn't care which program runs your model. It works with any model server on your computer that speaks one of the APIs it knows, and it finds out which by asking the server, not by recognising the program. In this file the server is also called the engine, the word the commands use (`ezbx engine detect`, `ezbx engine use`).

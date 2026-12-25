@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 ## What and why
 
 <!-- What does this change, and why? Link the issue it comes from: "Fixes #123". -->

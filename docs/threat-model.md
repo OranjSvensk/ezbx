@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Threat model
 
 What ezbx protects, against whom, and what it leaves to you. The full verification covers Windows 11 with Docker Desktop. [isolation-test.md](isolation-test.md) holds the live results, including the end-to-end test of read-only folders ([readonly.md](readonly.md)).

@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # `ezbx build`, `ezbx.lock` and tool packs
 
 `ezbx build` makes ezbx's two images, the gateway and the box, from pinned inputs, so building again gives the same box. The box image also gets the tools you chose, from a small catalogue of verified tools and tool packs.

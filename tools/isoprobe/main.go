@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Command isoprobe checks a container's network isolation from the inside.
 //
 // Each flag names one thing that must work or must fail. The probe prints

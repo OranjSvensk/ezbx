@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/v2/wordmark-dark.svg">

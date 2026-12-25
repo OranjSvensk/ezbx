@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 # Send Docker only what the images need. Everything else, including any
 # private or agent files, stays out of the build. The list matches the
 # go:embed line in source.go (what ezbx build sends), plus tools/ for the

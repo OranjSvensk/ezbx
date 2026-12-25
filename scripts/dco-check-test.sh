@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 # Self-test for scripts/dco-check.sh. Builds a throwaway repository with
 # commits that must pass and fail, and checks the script's answer for each.
 #

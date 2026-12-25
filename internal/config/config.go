@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package config reads and checks ezbx.toml.
 //
 // Unknown keys are refused, so a typo such as "netwrok" is an error rather

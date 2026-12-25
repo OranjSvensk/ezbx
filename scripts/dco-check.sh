@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 # Developer Certificate of Origin check (see CONTRIBUTING.md).
 #
 #   scripts/dco-check.sh BASE..HEAD

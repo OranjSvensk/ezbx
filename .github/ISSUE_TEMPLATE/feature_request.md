@@ -4,6 +4,11 @@ about: Propose a change, or ask before starting on a bigger pull request
 labels: enhancement
 ---
 
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 ## The problem
 
 <!-- What can't you do today, or what's harder than it should be? -->

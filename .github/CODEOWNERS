@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 # Every pull request asks for this review before it can merge (with branch
 # protection's "Require review from Code Owners" turned on).
 * @OranjSvensk

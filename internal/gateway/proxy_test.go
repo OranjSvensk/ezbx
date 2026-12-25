@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 package gateway
 
 // Tests for the egress proxy: network modes, the allowlist, local-address

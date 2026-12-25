@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Gateway design (draft 0.1)
 
 The gateway is the only door between the box and everything else. This page describes what it does, how it is controlled, and how we will test it. Items marked **verify** depend on engine behavior I still need to confirm.

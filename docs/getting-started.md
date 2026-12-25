@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Getting started with ezbx
 
 This guide walks through installing ezbx, setting up your first sandboxed box with `ezbx init`, running AI agent harnesses inside it, undoing workspace changes with snapshots, and keeping things healthy.

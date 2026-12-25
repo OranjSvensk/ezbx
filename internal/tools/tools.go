@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package tools loads the tool catalogue (catalog/tools/*.json and
 // catalog/packs/*.json) and turns a box's choice, such as
 // ["pack:coding", "ffmpeg"], into the Debian packages and commands its image

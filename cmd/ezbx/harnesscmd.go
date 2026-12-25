@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 package main
 
 // ezbx harness list|add|remove: which harnesses a box has, changed in
