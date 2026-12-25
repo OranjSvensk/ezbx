@@ -57,7 +57,7 @@ It builds the pinned images and runs a box against ezbx's fake model server. The
 
 - **Style**: one short line in plain past tense, saying what changed: `Fixed the board route's Host header`, `Added an arm64 job to the pilot`. No `feat:` or `fix:` prefixes.
 - **Email**: commit with your GitHub no-reply address (`ID+USERNAME@users.noreply.github.com`, from GitHub's email settings), or the privacy scan will refuse your pull request. Set it for this repository with `git config user.email`.
-- **Sign-off**: every commit needs a `Signed-off-by:` line with your name and that same email, as `git commit -s` adds. It's your statement under the [Developer Certificate of Origin](https://developercertificate.org/) that you wrote the change, or otherwise have the right to submit it under ezbx's MIT license. The DCO check refuses a pull request with an unsigned commit. To sign off commits you've already made: `git rebase --signoff origin/main`, then `git push --force-with-lease`.
+- **Sign-off**: every commit needs a `Signed-off-by:` line with your name and that same email, as `git commit -s` adds. It's your statement under the [Developer Certificate of Origin](https://developercertificate.org/) that you wrote the change, or otherwise have the right to submit it under ezbx's Apache License 2.0. The DCO check refuses a pull request with an unsigned commit. To sign off commits you've already made: `git rebase --signoff origin/main`, then `git push --force-with-lease`.
 
 ## Pull requests
 
