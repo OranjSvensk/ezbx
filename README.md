@@ -140,4 +140,6 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT. Copyright (c) 2026 Ryan Ven (OranjSvensk https://github.com/OranjSvensk).
+[Apache License 2.0](LICENSE). Copyright (c) 2026 Ryan Ven (OranjSvensk https://github.com/OranjSvensk).
+
+Releases distributed before this license change retain their original MIT terms. Separately licensed third-party materials retain their own licenses.
