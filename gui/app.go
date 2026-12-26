@@ -21,6 +21,7 @@ type App struct {
 	bridges    *bridgeManager
 	mu         sync.Mutex
 	stopEvents context.CancelFunc
+	trayStop   func()
 }
 
 func NewApp() *App {
@@ -32,10 +33,12 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	a.startTray()
 }
 
 func (a *App) shutdown(ctx context.Context) {
 	a.StopEventStream()
+	a.stopTray()
 	a.bridges.StopAll()
 }
 
@@ -273,4 +276,20 @@ func (a *App) BridgeRestart(boxName string) CLIResult {
 
 func (a *App) FixGitCRLF(repoDir string) CLIResult {
 	return fixGitCRLF(repoDir)
+}
+
+func (a *App) BoardKeyCredStatus(boxName string) CLIResult {
+	return boardKeyCredStatus(boxName)
+}
+
+func (a *App) BoardKeyCredSave(boxName, secret string) CLIResult {
+	return boardKeyCredSave(boxName, secret)
+}
+
+func (a *App) BoardKeyCredDelete(boxName string) CLIResult {
+	return boardKeyCredDelete(boxName)
+}
+
+func (a *App) BoardKeyCredSyncFile(boxName, destPath string) CLIResult {
+	return boardKeyCredSyncFile(boxName, destPath)
 }

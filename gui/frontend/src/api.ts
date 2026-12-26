@@ -55,6 +55,10 @@ interface WailsApp {
   BridgeStop(boxName: string): Promise<CLIResult>;
   BridgeRestart(boxName: string): Promise<CLIResult>;
   FixGitCRLF(repoDir: string): Promise<CLIResult>;
+  BoardKeyCredStatus(boxName: string): Promise<CLIResult<{ supported: boolean; stored: boolean; target: string }>>;
+  BoardKeyCredSave(boxName: string, secret: string): Promise<CLIResult<{ stored: boolean; target: string }>>;
+  BoardKeyCredDelete(boxName: string): Promise<CLIResult<{ stored: boolean; target: string }>>;
+  BoardKeyCredSyncFile(boxName: string, destPath: string): Promise<CLIResult<{ path: string }>>;
   PickFolder(title: string): Promise<string>;
   PickFile(title: string): Promise<string>;
   StartEventStream(boxName: string): Promise<void>;
