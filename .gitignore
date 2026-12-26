@@ -41,5 +41,6 @@ handoffs/
 node_modules/
 dist/
 build/
+!gui/build/
 .DS_Store
 Thumbs.db
