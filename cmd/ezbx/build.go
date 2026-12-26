@@ -200,7 +200,7 @@ func buildImagesWith(ctx context.Context, dirs paths.Dirs, stdout io.Writer, aga
 		case err == nil && again:
 		case err == nil:
 			fmt.Fprintf(stdout, "%s is built already (%s image)\n", s.Tag(), s.Kind)
-			if b, ok := rec.Images[s.Kind]; !ok || b.Tag != s.Tag() {
+			if b, ok := rec.Lookup(s); !ok || b.Tag != s.Tag() {
 				// Built by an earlier run that didn't get to record it.
 				if b, err := ir.Observe(ctx, s); err == nil {
 					rec.Put(s.Kind, b)

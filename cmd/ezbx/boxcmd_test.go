@@ -160,6 +160,17 @@ func TestResolveBox(t *testing.T) {
 	if b, err := tg.needBox(); err != nil || b.Network != "on" || configMode(tg) != "on" {
 		t.Errorf("play: %+v %v", b, err)
 	}
+
+	// A broken default ezbx.toml is reported rather than treated as missing.
+	os.WriteFile(filepath.Join(home, "ezbx.toml"), []byte("version = 1\nnetwrok = 'off'\n"), 0o600)
+	if _, err = resolveBox("", ""); err == nil || !strings.Contains(err.Error(), "unknown setting") {
+		t.Errorf("broken default config: %v", err)
+	}
+	// An explicit EZBX_CONFIG that doesn't exist must fail to load.
+	t.Setenv("EZBX_CONFIG", filepath.Join(home, "absent.toml"))
+	if _, err = resolveBox("", ""); err == nil {
+		t.Error("missing EZBX_CONFIG must return an error")
+	}
 }
 
 func TestWithAllowFile(t *testing.T) {

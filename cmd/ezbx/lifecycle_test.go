@@ -135,6 +135,33 @@ func TestCreateNeedsTheBoxName(t *testing.T) {
 	}
 }
 
+func TestCreateWorkspaceFailureKeepsConfig(t *testing.T) {
+	home, work := createHome(t)
+	cfgFile := filepath.Join(home, "ezbx.toml")
+	if code, env, _ := createJSON(t, "--box", "main", "--workspace", filepath.Join(work, "m")); code != 0 {
+		t.Fatalf("first: %v", env)
+	}
+	before, err := os.ReadFile(cfgFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A file where the workspace folder should be makes MkdirAll fail.
+	blocker := filepath.Join(work, "not-a-dir")
+	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, env, _ := createJSON(t, "--box", "broken", "--workspace", blocker); code == 0 || env["ok"] != false {
+		t.Fatalf("expected failure for non-dir workspace: %d %v", code, env)
+	}
+	after, err := os.ReadFile(cfgFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Error("ezbx.toml changed even though creating the workspace failed")
+	}
+}
+
 func toStrings(v any) []string {
 	var out []string
 	for _, x := range v.([]any) {

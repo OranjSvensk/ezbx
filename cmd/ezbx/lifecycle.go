@@ -169,11 +169,11 @@ func runCreate(args []string, stdout, stderr io.Writer) int {
 	if _, err := config.Parse(text); err != nil {
 		return fail(fmt.Errorf("internal error: the config ezbx create would write doesn't load: %v", err))
 	}
-	if err := writeConfig(cfgFile, text); err != nil {
-		return fail(err)
-	}
 	if err := os.MkdirAll(res.Answers.Workspace, 0o700); err != nil {
 		return fail(fmt.Errorf("creating the workspace: %w", err))
+	}
+	if err := writeConfig(cfgFile, text); err != nil {
+		return fail(err)
 	}
 	a := res.Answers
 	recordEvent(target{dirs: dirs, name: a.Box}, "box.created", map[string]any{"networkMode": a.Network}, 0, stderr)

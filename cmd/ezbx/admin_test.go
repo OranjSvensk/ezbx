@@ -155,3 +155,23 @@ func TestAdminShellOpen(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestDestroyRemovedTracking(t *testing.T) {
+	list := []string{
+		"container ezbx-a-box: the box",
+		"container ezbx-a-box2: another",
+		"network   ezbx-a-inside: the inside network",
+		"volume    ezbx-a-home: the agent's home",
+		"image     ezbx-box:abc (100 MB)",
+	}
+	downOut := "removed container ezbx-a-box\nremoved network ezbx-a-inside\nremoved the engine key file\n"
+	var removed []string
+	for _, prefix := range downRemovedPrefixes(downOut) {
+		markRemoved(list, &removed, prefix)
+	}
+	markRemoved(list, &removed, "volume    ezbx-a-home")
+	want := "container ezbx-a-box: the box|network   ezbx-a-inside: the inside network|volume    ezbx-a-home: the agent's home"
+	if got := strings.Join(removed, "|"); got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}

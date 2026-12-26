@@ -470,18 +470,43 @@ func TestRecord(t *testing.T) {
 	if err != nil || len(rec.Images) != 0 {
 		t.Fatal(rec, err)
 	}
-	rec.Put("box", Built{Tag: "ezbx-box:111"})
-	rec.Put("box", Built{Tag: "ezbx-box:222"})
-	rec.Put("box", Built{Tag: "ezbx-box:222", ID: "again"}) // the same tag keeps what it replaced
-	if b := rec.Images["box"]; b.Previous != "ezbx-box:111" || b.ID != "again" {
+	rec.Put("box", Built{Tag: "ezbx-box:111111111111"})
+	rec.Put("box", Built{Tag: "ezbx-box:222222222222"})
+	rec.Put("box", Built{Tag: "ezbx-box:222222222222", ID: "again"}) // the same tag keeps what it replaced
+	if b := rec.Images["box"]; b.Previous != "ezbx-box:111111111111" || b.ID != "again" {
 		t.Errorf("%+v", b)
+	}
+	if _, ok := rec.ByTag["ezbx-box:111111111111"]; !ok {
+		t.Errorf("ByTag should keep earlier box tag metadata: %+v", rec.ByTag)
 	}
 	if err := rec.Write(file); err != nil {
 		t.Fatal(err)
 	}
 	back, err := ReadRecord(file)
-	if err != nil || back.Images["box"].Previous != "ezbx-box:111" {
+	if err != nil || back.Images["box"].Previous != "ezbx-box:111111111111" {
 		t.Fatal(back, err)
+	}
+	box111 := Spec{Kind: "box", Repo: BoxRepo, Inputs: "111111111111aaaa"}
+	box222 := Spec{Kind: "box", Repo: BoxRepo, Inputs: "222222222222bbbb"}
+	if b, ok := back.Lookup(box111); !ok || b.Tag != "ezbx-box:111111111111" {
+		t.Errorf("Lookup(111) = %+v, %v", b, ok)
+	}
+	if b, ok := back.Lookup(box222); !ok || b.ID != "again" {
+		t.Errorf("Lookup(222) = %+v, %v", b, ok)
+	}
+	// Legacy images.json without byTag still resolves via Images[kind].
+	if err := os.WriteFile(file, []byte(`{"version":1,"images":{"box":{"tag":"ezbx-box:222222222222","id":"legacy"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := ReadRecord(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, ok := legacy.Lookup(box222); !ok || b.ID != "legacy" {
+		t.Errorf("legacy Lookup(222) = %+v, %v", b, ok)
+	}
+	if _, ok := legacy.Lookup(box111); ok {
+		t.Error("legacy Lookup(111) should miss")
 	}
 	if _, err := os.Stat(file + ".tmp"); !os.IsNotExist(err) {
 		t.Error("the temporary file must be gone")
@@ -496,13 +521,19 @@ func TestRecord(t *testing.T) {
 
 func TestKeepAndOld(t *testing.T) {
 	box := Spec{Kind: "box", Repo: BoxRepo, Inputs: "222222222222aaaa"}
+	box2 := Spec{Kind: "box", Repo: BoxRepo, Inputs: "444444444444cccc"}
 	gw := Spec{Kind: "gateway", Repo: GatewayRepo, Inputs: "999999999999bbbb"}
-	rec := Record{Images: map[string]Built{
-		"box":     {Tag: "ezbx-box:222222222222", Previous: "ezbx-box:111111111111"},
-		"gateway": {Tag: "ezbx-gateway:888888888888"}, // not the current one yet
-	}}
-	keep := rec.Keep(box, gw)
-	for _, k := range []string{"ezbx-box:222222222222", "ezbx-box:111111111111", "ezbx-gateway:999999999999", "ezbx-gateway:888888888888"} {
+	rec := Record{
+		Images: map[string]Built{
+			"box":     {Tag: "ezbx-box:222222222222", Previous: "ezbx-box:111111111111"},
+			"gateway": {Tag: "ezbx-gateway:888888888888"}, // not the current one yet
+		},
+		ByTag: map[string]Built{
+			"ezbx-box:444444444444": {Tag: "ezbx-box:444444444444", Previous: "ezbx-box:333333333333"},
+		},
+	}
+	keep := rec.Keep(box, box2, gw)
+	for _, k := range []string{"ezbx-box:222222222222", "ezbx-box:111111111111", "ezbx-box:444444444444", "ezbx-box:333333333333", "ezbx-gateway:999999999999", "ezbx-gateway:888888888888"} {
 		if !keep[k] {
 			t.Errorf("must keep %s: %v", k, keep)
 		}
