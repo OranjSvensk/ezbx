@@ -33,6 +33,19 @@ import (
 // in this program, the box's tools setting (nil means none chosen) and its
 // harnesses (nil means every verified one, for a build without a config).
 func imageSpecs(chosen, harnessIDs []string) (gw, bx images.Spec, err error) {
+	return imageSpecsOpts(chosen, harnessIDs, images.BoxOptions{})
+}
+
+func imageSpecsForBox(b *config.Box) (gw, bx images.Spec, err error) {
+	if b == nil {
+		return imageSpecs(nil, nil)
+	}
+	return imageSpecsOpts(b.Tools, b.Harnesses, images.BoxOptions{
+		HermesDiscord: b.Hermes != nil && b.Hermes.Discord,
+	})
+}
+
+func imageSpecsOpts(chosen, harnessIDs []string, opts images.BoxOptions) (gw, bx images.Spec, err error) {
 	all, err := harness.LoadFS(harnesses.FS)
 	if err != nil {
 		return gw, bx, fmt.Errorf("internal error loading harnesses: %w", err)
@@ -59,7 +72,7 @@ func imageSpecs(chosen, harnessIDs []string) (gw, bx images.Spec, err error) {
 	if gw, err = images.Gateway(ezbx.Source); err != nil {
 		return gw, bx, err
 	}
-	if bx, err = images.Box(ezbx.Source, hs, cat, chosen); err != nil {
+	if bx, err = images.BoxWithOptions(ezbx.Source, hs, cat, chosen, opts); err != nil {
 		return gw, bx, fmt.Errorf("box image: %w", err)
 	}
 	return gw, bx, nil
@@ -148,7 +161,7 @@ func buildSets(cfg *config.Config, only string) (build, current []images.Spec, e
 	}
 	seen := map[string]bool{}
 	for i, b := range boxes {
-		gw, bx, err := imageSpecs(b.Tools, b.Harnesses)
+		gw, bx, err := imageSpecsForBox(&b)
 		if err != nil {
 			return nil, nil, err
 		}

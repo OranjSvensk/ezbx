@@ -225,9 +225,14 @@ func boxText(name string, x config.Box) string {
 			w("key_file = %s\n", quote(x.Board.KeyFile))
 		}
 	}
-	if x.Hermes != nil && x.Hermes.AutoStart {
+	if x.Hermes != nil && (x.Hermes.AutoStart || x.Hermes.Discord) {
 		w("\n[box.%s.hermes]\n", name)
-		w("auto_start = true\n")
+		if x.Hermes.AutoStart {
+			w("auto_start = true\n")
+		}
+		if x.Hermes.Discord {
+			w("discord    = true\n")
+		}
 	}
 	b.WriteString(readOnlyText(name, x.ReadOnly))
 	if s := x.Snapshots; s.Skip != nil || s.MaxFile != "" || s.Keep > 0 {

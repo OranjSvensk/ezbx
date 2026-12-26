@@ -86,6 +86,7 @@ type boxSummary struct {
 	Snapshots       snapshotsSummary  `json:"snapshots"`
 	Board           *boardSummary     `json:"board,omitempty"`
 	HermesAutoStart bool              `json:"hermesAutoStart,omitempty"`
+	HermesDiscord   bool              `json:"hermesDiscord,omitempty"`
 }
 
 func engineKeyStatus(keyEnv string, getenv func(string) string) string {
@@ -179,6 +180,7 @@ func summarizeConfig(cfg *config.Config, cfgFile string, dirs paths.Dirs, home s
 			},
 			Board:           bs,
 			HermesAutoStart: b.Hermes != nil && b.Hermes.AutoStart,
+			HermesDiscord:   b.Hermes != nil && b.Hermes.Discord,
 		})
 	}
 	return out

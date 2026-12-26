@@ -48,7 +48,7 @@ func boxImages(cfg *config.Config) map[string][]string {
 	}
 	for _, n := range cfg.Names() {
 		b, _ := cfg.Get(n)
-		gw, bx, err := imageSpecs(b.Tools, b.Harnesses)
+		gw, bx, err := imageSpecsForBox(b)
 		if err == nil {
 			out[n] = []string{gw.Tag(), bx.Tag()}
 		}
