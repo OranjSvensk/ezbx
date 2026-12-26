@@ -21,6 +21,9 @@ setuptools==84.2.1 --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e44
 wheel==0.48.0 --hash=sha256:3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab
 EOF
     grep -v '^hermes-agent==' requirements.lock > deps.lock
+    if [ "${HERMES_DISCORD:-0}" = "1" ] && [ -f requirements-discord.lock ]; then
+        cat requirements-discord.lock >> deps.lock
+    fi
     for group in build deps; do
         python -m pip download --only-binary=:all: --no-deps --require-hashes -d "$group" -r "$group.lock"
     done
@@ -38,6 +41,10 @@ install)
     cp -R /usr/local output/python
     python -m pip install --no-index --find-links deps --only-binary=:all: --require-hashes \
         --ignore-installed --no-compile --target output/packages -r requirements.lock
+    if [ "${HERMES_DISCORD:-0}" = "1" ] && [ -f requirements-discord.lock ]; then
+        python -m pip install --no-index --find-links deps --only-binary=:all: --require-hashes \
+            --no-deps --no-compile --target output/packages -r requirements-discord.lock
+    fi
     echo docker > output/packages/.install_method
     test -f output/packages/hermes_cli/main.py
     cat > output/bin/hermes <<'EOF'

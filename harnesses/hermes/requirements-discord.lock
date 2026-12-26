@@ -1,0 +1,6 @@
+# Opt-in Discord extra for Hermes Agent (CPython 3.14 Linux Bookworm).
+# Requires aiohttp==3.14.5 and its dependencies from requirements.lock.
+# Hashes in amd64, arm64 order (one if shared).
+# Real PyPI wheel hashes verified on 2026-12-26.
+audioop-lts==0.3.1 --hash=sha256:8aff82062596d004dcc23c90debbb1f5ffd7ee5e8c51d2b278e7e1c0a6f0a454 --hash=sha256:02488a350b824e873a3a9f7557b1b7a57efaddfbd65582db974870f6bdc37aaa
+discord.py==2.7.1 --hash=sha256:849dca2c63b171146f3a7f3f8acc04248098e9e6203412ce3cf2745f284f7439
