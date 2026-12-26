@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -15,6 +16,9 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+
+	"github.com/OranjSvensk/ezbx/internal/config"
+	"github.com/OranjSvensk/ezbx/internal/paths"
 )
 
 const BoardKeyMount = "/run/ezbx/board-key"
@@ -42,9 +46,93 @@ func CleanBoardKey(raw string) (string, error) {
 	return key, nil
 }
 
+// ReadBoardKeyFile reads and validates a host board token file without ever
+// quoting its contents in errors.
+func ReadBoardKeyFile(file string) (string, error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return "", fmt.Errorf("cannot read the board key file %s: %w", file, err)
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, MaxKeyLen+3))
+	if err != nil {
+		return "", fmt.Errorf("cannot read the board key file %s: %w", file, err)
+	}
+	key, err := CleanBoardKey(string(data))
+	if err != nil {
+		return "", fmt.Errorf("the board key file %s: %w", file, err)
+	}
+	return key, nil
+}
+
+// ResolveBoardKeyFile expands ~, requires an absolute path, and refuses a
+// key file inside the workspace or any read-only folder mounted into the box.
+func ResolveBoardKeyFile(raw, home, ws string, readOnly []string) (string, error) {
+	p := paths.ExpandHome(strings.TrimSpace(raw), home)
+	if !filepath.IsAbs(p) {
+		return "", fmt.Errorf("board.key_file %q must be a full path, or start with ~", raw)
+	}
+	p = filepath.Clean(p)
+	if ws != "" && paths.Within(p, filepath.Clean(ws)) {
+		return "", fmt.Errorf("board.key_file %s is inside the workspace %s; keep the board token outside folders the box can read", p, ws)
+	}
+	for _, ro := range readOnly {
+		if ro != "" && paths.Within(p, filepath.Clean(ro)) {
+			return "", fmt.Errorf("board.key_file %s is inside the read-only folder %s; keep the board token outside folders the box can read", p, ro)
+		}
+	}
+	return p, nil
+}
+
+// BoardKeyStatus checks whether the configured board token is usable without
+// ever returning its value. status is "set", "empty", "missing", or "invalid".
+func BoardKeyStatus(b *config.Board, home string, getenv func(string) string) (source, status string) {
+	if b == nil {
+		return "", ""
+	}
+	source = b.KeySource()
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	switch source {
+	case "key_env":
+		raw := getenv(b.KeyEnv)
+		if raw == "" {
+			return source, "empty"
+		}
+		if _, err := CleanBoardKey(raw); err != nil {
+			return source, "invalid"
+		}
+		return source, "set"
+	case "key_file":
+		file := filepath.Clean(paths.ExpandHome(strings.TrimSpace(b.KeyFile), home))
+		data, err := os.ReadFile(file)
+		if errors.Is(err, os.ErrNotExist) {
+			return source, "missing"
+		}
+		if err != nil {
+			return source, "invalid"
+		}
+		if strings.TrimSpace(string(data)) == "" {
+			return source, "empty"
+		}
+		if _, err := CleanBoardKey(string(data)); err != nil {
+			return source, "invalid"
+		}
+		return source, "set"
+	default:
+		return "", "missing"
+	}
+}
+
 func (r *Runner) boardKey(p Plan) (string, error) {
 	if p.Board == nil {
 		return "", nil
+	}
+	if p.Board.KeyFile != "" {
+		home, _ := os.UserHomeDir()
+		file := filepath.Clean(paths.ExpandHome(strings.TrimSpace(p.Board.KeyFile), home))
+		return ReadBoardKeyFile(file)
 	}
 	getenv := r.Getenv
 	if getenv == nil {

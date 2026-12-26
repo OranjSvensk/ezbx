@@ -33,6 +33,7 @@ func runNet(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	cfgFlag := fs.String("config", "", "config file, used to find the box")
 	boxFlag := fs.String("box", "", "box name; default the one in the config, else main")
+	asJSON := fs.Bool("json", false, "show status as one JSON object")
 	words, rest, err := parseInterleaved(fs, args)
 	if err != nil {
 		return 2
@@ -41,9 +42,18 @@ func runNet(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, netUsage)
 		return 2
 	}
+	fail := func(boxName string, err error) int {
+		if *asJSON {
+			return writeResult(stdout, boxName, nil, err)
+		}
+		return report(stderr, err)
+	}
+	if *asJSON && len(words) > 0 {
+		return fail(*boxFlag, usageError("--json is only supported when showing network status"))
+	}
 	t, err := resolveBox(*cfgFlag, *boxFlag)
 	if err != nil {
-		return report(stderr, err)
+		return fail(*boxFlag, err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -51,8 +61,13 @@ func runNet(args []string, stdout, stderr io.Writer) int {
 	approved := box.ApprovedFileFor(t.dirs.Box(t.name))
 
 	switch {
+	case len(words) == 0 && *asJSON:
+		res, err := showNetJSON(ctx, r, t)
+		return writeResult(stdout, t.name, res, err)
 	case len(words) == 0:
 		return report(stderr, showNet(ctx, r, t, stdout))
+	case *asJSON:
+		return fail(t.name, usageError("--json is only supported when showing network status"))
 	case len(words) == 1 && config.NetworkMode(words[0]):
 		return report(stderr, setMode(ctx, r, t, words[0], stdout, stderr))
 	case len(words) >= 2 && words[0] == "allow":

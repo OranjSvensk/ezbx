@@ -118,39 +118,84 @@ func runSnapshot(args []string, stdout, stderr io.Writer) int {
 	boxFlag := fs.String("box", "", "box name")
 	note := fs.String("m", "", "a note to keep with the snapshot")
 	yes := fs.Bool("yes", false, "with remove, don't ask")
+	asJSON := fs.Bool("json", false, "print one JSON result")
 	words, _, err := parseInterleaved(fs, args)
 	if err != nil {
 		return 2
 	}
+	fail := func(boxName string, err error) int {
+		if *asJSON {
+			return writeResult(stdout, boxName, nil, err)
+		}
+		return report(stderr, err)
+	}
 	usage := func() int {
-		fmt.Fprintln(stderr, "Usage: ezbx snapshot [-m NOTE] | ezbx snapshot list | ezbx snapshot remove ID [--yes]")
+		if *asJSON {
+			return fail(*boxFlag, usageError("Usage: ezbx snapshot [-m NOTE] [--json] | ezbx snapshot list [--json] | ezbx snapshot remove ID [--yes]"))
+		}
+		fmt.Fprintln(stderr, "Usage: ezbx snapshot [-m NOTE] [--json] | ezbx snapshot list [--json] | ezbx snapshot remove ID [--yes]")
 		return 2
 	}
 	t, err := resolveBox(*cfgFlag, *boxFlag)
 	if err != nil {
-		return report(stderr, err)
+		return fail(*boxFlag, err)
 	}
 	sb, err := openSnapshots(t)
 	if err != nil {
-		return report(stderr, err)
+		return fail(t.name, err)
 	}
 	switch {
 	case len(words) == 0:
 		snap, st, err := sb.store.Take(sb.root, snapshot.Manual, *note, sb.rules)
 		if err != nil {
-			return report(stderr, err)
+			return fail(t.name, err)
 		}
 		recordSnapshot(t, snap, stderr)
+		if *asJSON {
+			return writeResult(stdout, t.name, map[string]any{
+				"id": snap.ID, "kind": snap.Kind, "created": snap.Created,
+				"note": snap.Note, "files": st.Files, "sizeBytes": snap.Size(),
+				"newBytes": st.NewBytes, "skipped": len(snap.Skipped),
+			}, nil)
+		}
 		fmt.Fprintf(stdout, "snapshot %s: %d files (%s), %s new. Kept until you remove it.\n",
 			snap.ID, st.Files, snapshot.Bytes(snap.Size()), snapshot.Bytes(st.NewBytes))
 		printSkipped(stdout, snap)
 		return 0
 	case len(words) == 1 && words[0] == "list":
+		if *asJSON {
+			all, err := sb.store.List()
+			if err != nil {
+				return fail(t.name, err)
+			}
+			type snapItem struct {
+				ID        string `json:"id"`
+				Kind      string `json:"kind"`
+				Created   string `json:"created"`
+				Note      string `json:"note,omitempty"`
+				Files     int    `json:"files"`
+				SizeBytes int64  `json:"sizeBytes"`
+				Skipped   int    `json:"skipped"`
+			}
+			items := make([]snapItem, 0, len(all))
+			for _, s := range all {
+				items = append(items, snapItem{
+					ID: s.ID, Kind: s.Kind, Created: s.Created, Note: s.Note,
+					Files: len(s.Files), SizeBytes: s.Size(), Skipped: len(s.Skipped),
+				})
+			}
+			return writeResult(stdout, t.name, map[string]any{
+				"workspace": sb.root, "keep": sb.keep, "storeBytes": sb.store.StoreSize(), "snapshots": items,
+			}, nil)
+		}
 		return listSnapshots(sb, stdout, stderr)
 	case len(words) == 2 && words[0] == "remove":
+		if *asJSON && !*yes {
+			return fail(t.name, usageError("ezbx snapshot remove --json needs --yes"))
+		}
 		snap, err := sb.store.Get(words[1])
 		if err != nil {
-			return report(stderr, err)
+			return fail(t.name, err)
 		}
 		if !*yes {
 			p := &setup.Prompter{In: bufio.NewReader(stdin), Out: stdout}
@@ -164,7 +209,10 @@ func runSnapshot(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		if err := sb.store.Remove(snap.ID); err != nil {
-			return report(stderr, err)
+			return fail(t.name, err)
+		}
+		if *asJSON {
+			return writeResult(stdout, t.name, map[string]any{"removed": snap.ID}, nil)
 		}
 		fmt.Fprintln(stdout, "removed snapshot", snap.ID)
 		return 0
@@ -246,21 +294,30 @@ func runRewind(args []string, stdout, stderr io.Writer) int {
 	cfgFlag := fs.String("config", "", "config file")
 	boxFlag := fs.String("box", "", "box name")
 	yes := fs.Bool("yes", false, "don't ask before changing the workspace")
+	asJSON := fs.Bool("json", false, "print one JSON result (needs --yes)")
 	words, _, err := parseInterleaved(fs, args)
 	if err != nil {
 		return 2
 	}
+	fail := func(boxName string, err error) int {
+		if *asJSON {
+			return writeResult(stdout, boxName, nil, err)
+		}
+		return report(stderr, err)
+	}
 	if len(words) > 1 {
-		fmt.Fprintln(stderr, "Usage: ezbx rewind [ID] [--yes]")
-		return 2
+		return fail(*boxFlag, usageError("Usage: ezbx rewind [ID] [--yes] [--json]"))
+	}
+	if *asJSON && !*yes {
+		return fail(*boxFlag, usageError("ezbx rewind --json needs --yes: it can't ask"))
 	}
 	t, err := resolveBox(*cfgFlag, *boxFlag)
 	if err != nil {
-		return report(stderr, err)
+		return fail(*boxFlag, err)
 	}
 	sb, err := openSnapshots(t)
 	if err != nil {
-		return report(stderr, err)
+		return fail(t.name, err)
 	}
 	var id string
 	if len(words) == 1 {
@@ -268,30 +325,37 @@ func runRewind(args []string, stdout, stderr io.Writer) int {
 	}
 	target, err := sb.store.Get(id)
 	if err != nil {
-		return report(stderr, err)
+		return fail(t.name, err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	procs, err := sessionRunning(ctx, sb.name)
 	cancel()
 	if err != nil {
-		return report(stderr, err)
+		return fail(t.name, err)
 	}
 	if len(procs) > 0 {
-		return report(stderr, fmt.Errorf("a session is running in the box (%s), and it could be writing to the workspace. Exit it (or ezbx down), then rewind", strings.Join(procs, "; ")))
+		return fail(t.name, fmt.Errorf("a session is running in the box (%s), and it could be writing to the workspace. Exit it (or ezbx down), then rewind", strings.Join(procs, "; ")))
 	}
 
 	cur, err := snapshot.Current(sb.root, sb.rules)
 	if err != nil {
-		return report(stderr, err)
+		return fail(t.name, err)
 	}
 	ch := snapshot.Compare(target, cur)
 	if ch.Empty() {
+		if *asJSON {
+			return writeResult(stdout, t.name, map[string]any{"snapshotId": target.ID, "changed": false, "restored": 0, "removed": 0}, nil)
+		}
 		fmt.Fprintf(stdout, "The workspace already matches snapshot %s. Nothing to do.\n", target.ID)
 		return 0
 	}
-	fmt.Fprintf(stdout, "Rewind %s to snapshot %s (%s, %s):\n", sb.root, target.ID, target.Kind, target.Created)
-	printChanges(stdout, ch, "put back as it was", "put back", "removed")
-	fmt.Fprintln(stdout, "A snapshot of the workspace as it is now is taken first, so this can be undone.")
+	out := stdout
+	if *asJSON {
+		out = stderr
+	}
+	fmt.Fprintf(out, "Rewind %s to snapshot %s (%s, %s):\n", sb.root, target.ID, target.Kind, target.Created)
+	printChanges(out, ch, "put back as it was", "put back", "removed")
+	fmt.Fprintln(out, "A snapshot of the workspace as it is now is taken first, so this can be undone.")
 	if !*yes {
 		p := &setup.Prompter{In: bufio.NewReader(stdin), Out: stdout}
 		ok, err := p.YesNo("Rewind?", false)
@@ -305,9 +369,20 @@ func runRewind(args []string, stdout, stderr io.Writer) int {
 	}
 	res, err := sb.store.Rewind(sb.root, target, sb.rules)
 	if err != nil {
-		return report(stderr, err)
+		return fail(t.name, err)
 	}
 	recordSnapshot(t, res.Safety, stderr)
+	if *asJSON {
+		var rErr error
+		if len(res.Problems) > 0 {
+			rErr = fmt.Errorf("%d item(s) couldn't be put back", len(res.Problems))
+		}
+		return writeResultData(stdout, t.name, map[string]any{
+			"snapshotId": target.ID, "safetySnapshotId": res.Safety.ID, "changed": true,
+			"restored": len(res.Changes.Changed) + len(res.Changes.Deleted),
+			"removed":  len(res.Changes.Added), "problems": nonNil(res.Problems),
+		}, rErr)
+	}
 	fmt.Fprintf(stdout, "Rewound to %s: %d put back, %d removed. To undo this rewind: ezbx rewind %s\n",
 		target.ID, len(res.Changes.Changed)+len(res.Changes.Deleted), len(res.Changes.Added), res.Safety.ID)
 	if len(res.Problems) > 0 {
@@ -403,21 +478,27 @@ func runReview(args []string, stdout, stderr io.Writer) int {
 	cfgFlag := fs.String("config", "", "config file")
 	boxFlag := fs.String("box", "", "box name")
 	diff := fs.Bool("diff", false, "also show the changed lines of text files")
+	asJSON := fs.Bool("json", false, "print one JSON result")
 	words, _, err := parseInterleaved(fs, args)
 	if err != nil {
 		return 2
 	}
+	fail := func(boxName string, err error) int {
+		if *asJSON {
+			return writeResult(stdout, boxName, nil, err)
+		}
+		return report(stderr, err)
+	}
 	if len(words) > 1 {
-		fmt.Fprintln(stderr, "Usage: ezbx review [ID] [--diff]")
-		return 2
+		return fail(*boxFlag, usageError("Usage: ezbx review [ID] [--diff] [--json]"))
 	}
 	t, err := resolveBox(*cfgFlag, *boxFlag)
 	if err != nil {
-		return report(stderr, err)
+		return fail(*boxFlag, err)
 	}
 	sb, err := openSnapshots(t)
 	if err != nil {
-		return report(stderr, err)
+		return fail(t.name, err)
 	}
 	var id string
 	if len(words) == 1 {
@@ -425,13 +506,76 @@ func runReview(args []string, stdout, stderr io.Writer) int {
 	}
 	target, err := sb.store.Get(id)
 	if err != nil {
-		return report(stderr, err)
+		return fail(t.name, err)
 	}
 	cur, err := snapshot.Current(sb.root, sb.rules)
 	if err != nil {
-		return report(stderr, err)
+		return fail(t.name, err)
 	}
 	ch := snapshot.Compare(target, cur)
+	if *asJSON {
+		type diffEntry struct {
+			Path   string `json:"path"`
+			Diff   string `json:"diff,omitempty"`
+			Note   string `json:"note,omitempty"`
+			Binary bool   `json:"binary,omitempty"`
+		}
+		data := map[string]any{
+			"snapshotId": target.ID,
+			"kind":       target.Kind,
+			"created":    target.Created,
+			"workspace":  sb.root,
+			"changed":    nonNil(ch.Changed),
+			"deleted":    nonNil(ch.Deleted),
+			"added":      nonNil(ch.Added),
+		}
+		if *diff {
+			before := map[string]snapshot.Entry{}
+			for _, e := range target.Files {
+				before[e.Path] = e
+			}
+			now := map[string]snapshot.Entry{}
+			for _, e := range cur.Files {
+				now[e.Path] = e
+			}
+			diffs := []diffEntry{}
+			for _, p := range append(append(append([]string(nil), ch.Changed...), ch.Deleted...), ch.Added...) {
+				if gitDir(p) != "" {
+					continue
+				}
+				var a, b []byte
+				var aLink, bLink string
+				if e, ok := before[p]; ok {
+					if aLink = e.Link; aLink == "" {
+						if a, err = sb.store.Content(e.Hash); err != nil {
+							diffs = append(diffs, diffEntry{Path: p, Note: err.Error()})
+							continue
+						}
+					}
+				}
+				if e, ok := now[p]; ok {
+					if bLink = e.Link; bLink == "" {
+						if b, err = os.ReadFile(filepath.Join(sb.root, filepath.FromSlash(p))); err != nil {
+							diffs = append(diffs, diffEntry{Path: p, Note: err.Error()})
+							continue
+						}
+					}
+				}
+				switch {
+				case aLink != "" || bLink != "":
+					diffs = append(diffs, diffEntry{Path: p, Note: fmt.Sprintf("link %q -> %q", aLink, bLink)})
+				case snapshot.Binary(a) || snapshot.Binary(b):
+					diffs = append(diffs, diffEntry{Path: p, Binary: true, Note: fmt.Sprintf("binary file, %s -> %s", snapshot.Bytes(int64(len(a))), snapshot.Bytes(int64(len(b))))})
+				case len(a) > 1<<20 || len(b) > 1<<20:
+					diffs = append(diffs, diffEntry{Path: p, Note: fmt.Sprintf("too large to show line by line (%s -> %s)", snapshot.Bytes(int64(len(a))), snapshot.Bytes(int64(len(b))))})
+				default:
+					diffs = append(diffs, diffEntry{Path: p, Diff: snapshot.Unified(p, a, b)})
+				}
+			}
+			data["diffs"] = diffs
+		}
+		return writeResult(stdout, t.name, data, nil)
+	}
 	fmt.Fprintf(stdout, "Changes in %s since snapshot %s (%s, %s)\n", sb.root, target.ID, target.Kind, target.Created)
 	if ch.Empty() {
 		fmt.Fprintln(stdout, "  none")

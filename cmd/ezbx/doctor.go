@@ -42,11 +42,10 @@ func runDoctorChecks(args []string, stdout, stderr io.Writer, skipEngine bool) i
 	}
 	t, err := resolveBox(*cfgFlag, *boxFlag)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
-		if _, ok := err.(usageError); ok {
-			return 2
+		if *asJSON {
+			return writeResult(stdout, *boxFlag, nil, err)
 		}
-		return 1
+		return report(stderr, err)
 	}
 
 	if b := t.box(); b != nil && b.Network == gateway.ModeAirgap {
@@ -68,8 +67,10 @@ func runDoctorChecks(args []string, stdout, stderr io.Writer, skipEngine bool) i
 	if !skipEngine {
 		cfg.Detect, err = doctorDetect(t.cfg)
 		if err != nil {
-			fmt.Fprintln(stderr, err)
-			return 1
+			if *asJSON {
+				return writeResult(stdout, t.name, nil, err)
+			}
+			return report(stderr, err)
 		}
 	}
 	cfg.Images, cfg.ImagesNote = expectedImages(t)

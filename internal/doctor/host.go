@@ -31,6 +31,7 @@ type HostConfig struct {
 	SkipEngine bool // the box is configured to start in airgap
 	LinuxHost  bool // give host-side permissions guidance on Linux
 	BoardURL   string
+	Dial       func(ctx context.Context, addr string) error            // optional host TCP probe override for tests
 	EngineURL  string                                                  // configured address, if any
 	Detect     func(ctx context.Context, extra []string) detect.Result // finds engines on this computer, also checking the extra addresses
 	LocalAddrs func() []string                                         // this computer's own non-loopback addresses

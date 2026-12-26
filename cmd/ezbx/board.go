@@ -48,11 +48,12 @@ type boardState struct {
 	Configured bool   `json:"configured"`
 	State      string `json:"state"`
 	Endpoint   string `json:"endpoint,omitempty"`
+	KeySource  string `json:"keySource,omitempty"`
 }
 
 func configuredBoardState(b *config.Board) *boardState {
 	if b != nil {
-		return &boardState{Configured: true, State: "stopped"}
+		return &boardState{Configured: true, State: "stopped", KeySource: b.KeySource()}
 	}
 	return nil
 }

@@ -207,7 +207,12 @@ func boxText(name string, x config.Box) string {
 	if x.Board != nil {
 		w("\n[box.%s.board]\n", name)
 		w("url = %s\n", quote(x.Board.URL))
-		w("key_env = %s\n", quote(x.Board.KeyEnv))
+		if x.Board.KeyEnv != "" {
+			w("key_env = %s\n", quote(x.Board.KeyEnv))
+		}
+		if x.Board.KeyFile != "" {
+			w("key_file = %s\n", quote(x.Board.KeyFile))
+		}
 	}
 	b.WriteString(readOnlyText(name, x.ReadOnly))
 	if s := x.Snapshots; s.Skip != nil || s.MaxFile != "" || s.Keep > 0 {

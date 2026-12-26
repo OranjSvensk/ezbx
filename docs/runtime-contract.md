@@ -156,12 +156,12 @@ Starting with `v0.6.1`, use `ezbx events --jsonl --gateway --box NAME` to watch 
 
 ### Optional board route
 
-Check for the `board-route` feature before using the new flags. Set both `--board-url URL` and `--board-key-env NAME` at create, or add the following table to the box:
+Check for the `board-route` feature before using the new flags. Set either `--board-key-env NAME` or `--board-key-file FILE` alongside `--board-url URL` at create (`board-key-file` feature), or add the following table to the box:
 
 ```toml
 [box.worker.board]
 url = "http://127.0.0.1:18081/mcp"
-key_env = "BOARD_WORKER_TOKEN"
+key_env = "BOARD_WORKER_TOKEN" # or key_file = "~/secrets/board.key" (outside workspace and read-only folders)
 ```
 
 The URL names the exact MCP endpoint. On Docker Desktop, configure host loopback (or `host.docker.internal`) and bind the MCP server to host loopback. On the native Linux pilot, specify the host address of Docker's default bridge and bind the service or a narrow forwarder to that address. Scope the firewall to the intended Docker path. The gateway sends a loopback HTTP `Host` header using the endpoint’s port, including when the configured host is `host.docker.internal` or the network connection uses the Linux bridge address. HTTPS uses the gateway’s system trust bundle and verifies the configured URL host.
@@ -199,7 +199,7 @@ ezbx version --json
   "ok": true,
   "version": "0.8.0",
   "contractVersion": 1,
-  "features": ["board-route", "error-codes-v2", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"],
+  "features": ["board-key-file", "board-route", "error-codes-v2", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"],
   "platform": "windows/amd64"
 }
 ```

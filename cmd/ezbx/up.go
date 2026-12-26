@@ -108,7 +108,20 @@ func startBox(cfgFlag, name string, doctorToo bool, stdout, stderr io.Writer) (b
 		if err := checkBoardHost(ctx, dockerIn, user, b.Board.URL); err != nil {
 			return plan, err
 		}
-		plan.Board = b.Board
+		boardCopy := *b.Board
+		if boardCopy.KeyFile != "" {
+			home, _ := os.UserHomeDir()
+			roPaths := make([]string, 0, len(plan.ReadOnly))
+			for _, m := range plan.ReadOnly {
+				roPaths = append(roPaths, m.Path)
+			}
+			resolved, err := box.ResolveBoardKeyFile(boardCopy.KeyFile, home, plan.Workspace, roPaths)
+			if err != nil {
+				return plan, err
+			}
+			boardCopy.KeyFile = resolved
+		}
+		plan.Board = &boardCopy
 	}
 	r := &box.Runner{Docker: dockerIn, Out: stdout}
 	if err := r.Up(ctx, plan); err != nil {

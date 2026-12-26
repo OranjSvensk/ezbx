@@ -44,7 +44,7 @@ func (l *listFlag) Set(v string) error {
 type createOptions struct {
 	box, workspace, network, memory, profile string
 	url, api, keyEnv                         string
-	boardURL, boardKeyEnv                    string
+	boardURL, boardKeyEnv, boardKeyFile      string
 	allow, readonly, harnesses, tools        listFlag
 	toolsSet                                 bool
 }
@@ -89,8 +89,8 @@ func createAnswers(f setup.Facts, c createOptions) (setup.Result, error) {
 	}
 	p := &setup.Prompter{In: bufio.NewReader(strings.NewReader("")), Out: io.Discard, Auto: true}
 	var board *config.Board
-	if c.boardURL != "" || c.boardKeyEnv != "" {
-		board = &config.Board{URL: c.boardURL, KeyEnv: c.boardKeyEnv}
+	if c.boardURL != "" || c.boardKeyEnv != "" || c.boardKeyFile != "" {
+		board = &config.Board{URL: c.boardURL, KeyEnv: c.boardKeyEnv, KeyFile: c.boardKeyFile}
 		if err := board.Check(); err != nil {
 			return setup.Result{}, usageError("board: " + err.Error())
 		}
@@ -98,6 +98,13 @@ func createAnswers(f setup.Facts, c createOptions) (setup.Result, error) {
 	res, err := setup.Gather(f, o, p)
 	if err != nil {
 		return res, err
+	}
+	if board != nil && board.KeyFile != "" {
+		resolved, err := box.ResolveBoardKeyFile(board.KeyFile, f.Home, res.Answers.Workspace, readOnlyPaths(res.Answers.ReadOnly))
+		if err != nil {
+			return setup.Result{}, usageError("board: " + err.Error())
+		}
+		board.KeyFile = resolved
 	}
 	res.Answers.Board = board
 	return res, nil
@@ -131,6 +138,7 @@ func runCreate(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&c.keyEnv, "key-env", "", "NAME of the variable with the server's key (only for a new ezbx.toml)")
 	fs.StringVar(&c.boardURL, "board-url", "", "fixed host MCP endpoint for this box")
 	fs.StringVar(&c.boardKeyEnv, "board-key-env", "", "NAME of the variable with the board token for this box")
+	fs.StringVar(&c.boardKeyFile, "board-key-file", "", "private host file holding the board token for this box")
 	words, rest, err := parseInterleaved(fs, args)
 	if err != nil {
 		return 2
