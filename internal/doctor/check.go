@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package doctor checks that a box is set up the way ezbx's safety design
 // says it must be, and explains how to fix what isn't. Some checks run on
 // the host (Docker, the engine, the containers' settings) and some run in a

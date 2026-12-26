@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 # Self-test for scripts/privacy-scan.sh.
 #
 # Builds a throwaway git repository, adds files that must be blocked and files

@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # `ezbx init` flow (draft 0.1)
 
 `ezbx init` is the one command that takes a new user from nothing to a working box. This page describes what it asks, what it checks, what it writes and what happens when something goes wrong. Naming: the command and files are `ezbx`, the brand is ezbx.

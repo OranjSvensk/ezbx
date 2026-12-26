@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package box starts and stops one ezbx box: two Docker networks, the
 // gateway container and the box container, set up exactly as proven in
 // docs/isolation-test.md.

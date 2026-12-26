@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package readonly works out what a read-only folder shows the agent: which
 // files and folders in it are masked, and which other files look like they
 // hold secrets. It reads the host folder only; mounting is done by box.

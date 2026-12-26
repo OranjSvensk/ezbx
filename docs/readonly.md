@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Read-only folders and secret masking
 
 A read-only folder is a host folder the agent may read but never change, such as other projects it should learn from or a reference checkout. Common secret files inside it are hidden from the box. This page is the design, and all of it is built (`internal/readonly`, `internal/box/readonly.go` and `masks.go`, `internal/doctor/readonly.go`, `internal/setup/readonly.go`). It has been run end to end against a real box ([isolation-test.md](isolation-test.md), "Read-only folders end to end"). The risks it does and doesn't cover are in [threat-model.md](threat-model.md).

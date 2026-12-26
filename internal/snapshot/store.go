@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package snapshot keeps undo points for a box's workspace: ezbx snapshot,
 // rewind and review. See docs/snapshots.md.
 //

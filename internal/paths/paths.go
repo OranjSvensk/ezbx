@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package paths finds ezbx's per-user folders: one for config and one for
 // state (the admin token, logs and, later, snapshots).
 //

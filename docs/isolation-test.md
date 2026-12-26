@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Isolation test
 
 The box reaches only its gateway’s configured listener ports. This page records the isolation checks and live results.

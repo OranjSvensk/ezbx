@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Contributing to ezbx
 
 Thanks for wanting to help. I work on ezbx alongside a job, so a review can take a few days; I'll get to every pull request.

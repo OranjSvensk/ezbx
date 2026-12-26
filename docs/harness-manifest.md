@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Harness manifest (schema 1, draft)
 
 A harness is an agent tool that runs inside the box. Each lives in `harnesses/<id>/` with a `manifest.json` and an install script. The manifest is plain data, so adding a harness never needs a code change.

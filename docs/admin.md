@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # `ezbx admin shell`, `ezbx reset` and `ezbx destroy`
 
 Three commands for the human, never the agent.

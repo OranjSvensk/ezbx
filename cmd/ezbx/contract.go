@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 package main
 
 // The runtime contract for programs that call ezbx (docs/runtime-contract.md):

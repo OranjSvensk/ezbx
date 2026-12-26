@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package gateway is the door between the box and the inference engine.
 //
 // This first version is the model route: it forwards OpenAI-style requests

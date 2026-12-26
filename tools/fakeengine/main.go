@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Command fakeengine is a stand-in inference engine for tests that need a
 // real network path but no real model. It answers OpenAI-compatible
 // (/v1/models, /v1/chat/completions) or Anthropic-compatible (--api anthropic:

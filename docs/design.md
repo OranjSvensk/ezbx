@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # ezbx design (draft 0.1)
 
 Status: `v1.0.0` with a native Linux pilot (section 12). Windows 11 with Docker Desktop and a local model server is verified across all seven harnesses. The Linux CI pilot covers text completions for all seven on Ubuntu 24.04 and 26.04 `amd64` and on Ubuntu 24.04 `arm64`, with local Docker Engine and the fake engine. See [isolation-test.md](isolation-test.md) for the test scope.

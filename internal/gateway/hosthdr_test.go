@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 package gateway
 
 // Tests for the Host header sent to the model server. Servers with DNS

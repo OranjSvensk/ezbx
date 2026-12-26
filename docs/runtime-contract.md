@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Runtime contract for external callers
 
 > **Status:** v0.4.0 shipped phase 1 with lifecycle commands, status, several boxes and four network modes. v0.5.0 added `events --jsonl`, and v0.5.1 added engine-free startup for airgap boxes. v0.7.0 added the optional board route. v1.0.0 added `error-codes-v2`, with specific codes for config and model server failures, and made the contract stable: section 5 sets what stays the same through every `1.x` release.

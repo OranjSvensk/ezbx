@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Security policy
 
 ezbx `1.x` is verified on Windows 11 with Docker Desktop, and tested in CI on Ubuntu 24.04 and 26.04 (`amd64`) and Ubuntu 24.04 (`arm64`). macOS and other Linux setups are experimental. See [where it runs](README.md#where-it-runs).

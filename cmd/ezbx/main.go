@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Command ezbx is the ezbx command line tool.
 //
 // It starts and stops a box (ezbx up, ezbx down), finds model servers by the

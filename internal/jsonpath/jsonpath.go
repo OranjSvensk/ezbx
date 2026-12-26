@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package jsonpath reads values out of decoded JSON using the small path
 // language that adapter files use.
 //

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package detect finds model servers and the API each one speaks.
 //
 // Ports are only hints. A server counts as found when it answers an API

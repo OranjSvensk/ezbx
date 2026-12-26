@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 # ezbx gateway image: the ezbx binary alone, running as a non-root user.
 #
 # ezbx build builds it from the files carried inside the ezbx program. To

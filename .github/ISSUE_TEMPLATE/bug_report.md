@@ -4,6 +4,11 @@ about: Something in ezbx doesn't work as the docs say
 labels: bug
 ---
 
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 ## What happened
 
 <!-- What you did, what you expected, and what happened instead. -->

@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 # Privacy and secret scanner.
 #
 #   scripts/privacy-scan.sh --staged    check what is about to be committed (default)

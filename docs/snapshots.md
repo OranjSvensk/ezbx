@@ -1,3 +1,8 @@
+<!--
+Copyright (c) 2026 Ryan Ven
+SPDX-License-Identifier: Apache-2.0
+-->
+
 # Snapshots, `rewind` and `review`
 
 A snapshot is an undo point for the box's workspace. `ezbx shell` takes one before every session, so whatever an agent does in the workspace can be looked at and undone.

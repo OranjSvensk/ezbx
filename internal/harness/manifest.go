@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ryan Ven
+// SPDX-License-Identifier: Apache-2.0
+
 // Package harness loads harness manifests (harnesses/<id>/manifest.json) and
 // renders their config files from the engine's model list. See
 // docs/harness-manifest.md.

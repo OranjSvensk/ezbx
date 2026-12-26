@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 # Throwaway probe image for the isolation test. Not part of a box.
 #
 # Build from the repository root:

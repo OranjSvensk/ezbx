@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 # ezbx.toml.example
 # Copy this file to your ezbx config folder as ezbx.toml and edit it:
 #   Windows: %LOCALAPPDATA%\ezbx\ezbx.toml

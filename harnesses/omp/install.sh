@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
 # Installs oh-my-pi (omp) for the box image.
 #
 # Runs at image build time as an unprivileged user, in a folder holding this
