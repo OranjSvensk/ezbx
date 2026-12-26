@@ -79,8 +79,8 @@ Usage:
   ezbx gateway admin [--addr 127.0.0.1:PORT] [--token-file FILE] CALL
   ezbx gateway health [--addr 127.0.0.1:PORT]
   ezbx harness list [--box NAME] [--json] | ezbx harness add|remove ID... [--box NAME]
-  harness update --box NAME  Prepare bundled harness versions without restarting
-  harness updates         Check stable releases of verified harnesses (no installs)
+  ezbx harness update --box NAME  Prepare bundled harness versions without restarting
+  ezbx harness updates            Check stable releases of verified harnesses (no installs)
   ezbx harness render ID --out FOLDER [--url ADDRESS] [--default MODEL]
                      [--context N] [--max-tokens N] [--reasoning]
   ezbx doctor [--config FILE] [--box NAME] [--json]

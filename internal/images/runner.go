@@ -184,10 +184,12 @@ func (r *Runner) now() time.Time {
 	return time.Now()
 }
 
-// Record is images.json: what was last built on this computer, by kind.
+// Record is images.json: what was last built on this computer, by kind and
+// also by tag so multiple boxes with different images keep their own details.
 type Record struct {
 	Version int              `json:"version"`
 	Images  map[string]Built `json:"images"`
+	ByTag   map[string]Built `json:"byTag,omitempty"`
 }
 
 // RecordFile is where the record lives: next to ezbx.toml.
@@ -195,7 +197,7 @@ func RecordFile(configDir string) string { return filepath.Join(configDir, "imag
 
 // ReadRecord reads the record; a missing file is an empty record.
 func ReadRecord(file string) (Record, error) {
-	rec := Record{Version: 1, Images: map[string]Built{}}
+	rec := Record{Version: 1, Images: map[string]Built{}, ByTag: map[string]Built{}}
 	data, err := os.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) {
 		return rec, nil
@@ -209,17 +211,45 @@ func ReadRecord(file string) (Record, error) {
 	if rec.Images == nil {
 		rec.Images = map[string]Built{}
 	}
+	if rec.ByTag == nil {
+		rec.ByTag = map[string]Built{}
+	}
 	return rec, nil
 }
 
-// Put stores a build, remembering the tag it replaces (kept by prune).
+// Lookup returns the recorded build for s, checking per-tag records first and
+// falling back to older images.json files that stored only Images[kind].
+func (rec Record) Lookup(s Spec) (Built, bool) {
+	if b, ok := rec.ByTag[s.Tag()]; ok {
+		return b, true
+	}
+	if b, ok := rec.Images[s.Kind]; ok && b.Tag == s.Tag() {
+		return b, true
+	}
+	return Built{}, false
+}
+
+// Put stores a build, remembering the tag it replaces (kept by prune) and
+// keeping each built tag's metadata in ByTag for multi-box setups.
 func (rec *Record) Put(kind string, b Built) {
+	if rec.Images == nil {
+		rec.Images = map[string]Built{}
+	}
+	if rec.ByTag == nil {
+		rec.ByTag = map[string]Built{}
+	}
 	if old, ok := rec.Images[kind]; ok && old.Tag != b.Tag {
 		b.Previous = old.Tag
 	} else if ok {
 		b.Previous = old.Previous
 	}
+	if b.Previous == "" {
+		if prev, ok := rec.ByTag[b.Tag]; ok {
+			b.Previous = prev.Previous
+		}
+	}
 	rec.Images[kind] = b
+	rec.ByTag[b.Tag] = b
 }
 
 // Write saves the record through a temporary file, so a crash never leaves
@@ -245,6 +275,9 @@ func (rec Record) Keep(current ...Spec) map[string]bool {
 	keep := map[string]bool{}
 	for _, s := range current {
 		keep[s.Tag()] = true
+		if b, ok := rec.ByTag[s.Tag()]; ok && b.Previous != "" {
+			keep[b.Previous] = true
+		}
 		if b, ok := rec.Images[s.Kind]; ok {
 			if b.Tag == s.Tag() && b.Previous != "" {
 				keep[b.Previous] = true

@@ -96,8 +96,11 @@ func createAnswers(f setup.Facts, c createOptions) (setup.Result, error) {
 		}
 	}
 	res, err := setup.Gather(f, o, p)
+	if err != nil {
+		return res, err
+	}
 	res.Answers.Board = board
-	return res, err
+	return res, nil
 }
 
 // runCreate adds a box to ezbx.toml (making the file if needed) without
@@ -169,11 +172,11 @@ func runCreate(args []string, stdout, stderr io.Writer) int {
 	if _, err := config.Parse(text); err != nil {
 		return fail(fmt.Errorf("internal error: the config ezbx create would write doesn't load: %v", err))
 	}
-	if err := writeConfig(cfgFile, text); err != nil {
-		return fail(err)
-	}
 	if err := os.MkdirAll(res.Answers.Workspace, 0o700); err != nil {
 		return fail(fmt.Errorf("creating the workspace: %w", err))
+	}
+	if err := writeConfig(cfgFile, text); err != nil {
+		return fail(err)
 	}
 	a := res.Answers
 	recordEvent(target{dirs: dirs, name: a.Box}, "box.created", map[string]any{"networkMode": a.Network}, 0, stderr)

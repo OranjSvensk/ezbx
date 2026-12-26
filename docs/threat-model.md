@@ -85,7 +85,7 @@ These are real and not solved by ezbx. Most have a habit that helps.
 | **Read-only masks are by name.** A secret in an ordinary file is readable; one created during a session is readable until the next `ezbx shell`. | Mounts are fixed while the box runs. | Keep secrets out of shared folders; heed the content warnings. |
 | **A container escape** through a Linux kernel, runc or Docker Desktop bug. | Containers share the VM's kernel. | Keep Docker Desktop updated; run `ezbx doctor` after upgrades. |
 | **A harness or its dependencies are malicious.** Pinning stops a silent change, not a bad version that was pinned. | ezbx trusts the versions in `ezbx.lock`. | The box contains it like a misled agent; review lockfile changes. |
-| **The engine's own `/v1` API.** The agent can call any `/v1` route the engine offers, and can keep the GPU busy. | The gateway doesn't filter by route inside `/v1` or queue requests (an open question in [gateway.md](gateway.md)). | Use an engine whose `/v1` API holds nothing you'd mind the agent using. |
+| **The engine's own `/v1` API.** The agent can call any `/v1` route the engine offers, and can keep the GPU busy. | The gateway doesn't filter by route inside `/v1`. You can cap concurrent model requests per box with `[gateway] max_model_requests` ([gateway.md](gateway.md)). | Use an engine whose `/v1` API holds nothing you'd mind the agent using. |
 | **Release archives aren't signed.** Checksums prove an archive matches the release, not who built it. | Signing isn't set up. | Install with `go install`, or build from a checkout you trust. |
 
 ## Out of scope

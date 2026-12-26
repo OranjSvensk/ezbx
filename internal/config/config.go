@@ -58,8 +58,7 @@ type Snapshots struct {
 }
 
 // ReadOnly is a folder the agent may read but not change, shown in the box
-// as /readonly/<name>. See docs/readonly.md. ezbx up doesn't start a box
-// with one yet.
+// as /readonly/<name>. See docs/readonly.md.
 type ReadOnly struct {
 	Path   string   `toml:"path"`
 	Name   string   `toml:"name"`   // under /readonly; the folder's own name, lowercased, if empty

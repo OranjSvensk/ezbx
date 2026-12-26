@@ -372,26 +372,41 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "not removed:", firstLine(err))
 		failed++
 	}
+	removed := []string{}
+	did := func(prefix string) { markRemoved(list, &removed, prefix) }
 	if ok, _ := r.Exists(ctx, "container", box.AdminName(t.name)); ok {
 		if _, err := dockerIn(ctx, nil, "container", "rm", "--force", box.AdminName(t.name)); err != nil {
 			fail(err)
+		} else {
+			did(fmt.Sprintf("%-9s %s", "container", box.AdminName(t.name)))
 		}
 	}
-	if err := r.Down(ctx, t.name, t.dirs.Box(t.name)); err != nil {
+	var downOut bytes.Buffer
+	downRunner := *r
+	downRunner.Out = io.MultiWriter(out, &downOut)
+	if err := downRunner.Down(ctx, t.name, t.dirs.Box(t.name)); err != nil {
 		fail(err)
 	}
-	if _, err := r.RemoveVolume(ctx, n.Home); err != nil {
+	for _, prefix := range downRemovedPrefixes(downOut.String()) {
+		did(prefix)
+	}
+	if had, err := r.RemoveVolume(ctx, n.Home); err != nil {
 		fail(err)
+	} else if had {
+		did(fmt.Sprintf("%-9s %s", "volume", n.Home))
 	}
 	for _, img := range removeImgs {
 		if err := r.RemoveImage(ctx, img); err != nil {
 			fail(err)
+		} else {
+			did(fmt.Sprintf("%-9s %s", "image", img.Name))
 		}
 	}
 	if _, err := os.Stat(stateDir); err == nil {
 		if err := os.RemoveAll(stateDir); err != nil {
 			fail(err)
 		} else {
+			did(fmt.Sprintf("%-9s %s", "folder", stateDir))
 			fmt.Fprintln(out, "removed folder", stateDir)
 		}
 	}
@@ -399,6 +414,7 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 		if err := writeConfig(cfgFile, cfgText); err != nil {
 			fail(err)
 		} else {
+			did(fmt.Sprintf("%-9s [box.%s]", "setting", t.name))
 			fmt.Fprintf(out, "removed [box.%s] from %s\n", t.name, cfgFile)
 		}
 	}
@@ -410,6 +426,7 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
 			fail(err)
 		} else if err == nil {
+			did(fmt.Sprintf("%-9s %s", "file", f))
 			fmt.Fprintln(out, "removed file", f)
 		}
 	}
@@ -418,16 +435,42 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	}
 	if *asJSON {
 		var err error
+		reported := list
 		if failed > 0 {
 			err = fmt.Errorf("%d item(s) weren't removed; the list is on stderr", failed)
+			reported = removed
 		}
-		return writeResultData(stdout, t.name, map[string]any{"removed": list, "kept": keptText(keptImages)}, err)
+		return writeResultData(stdout, t.name, map[string]any{"removed": reported, "kept": keptText(keptImages)}, err)
 	}
 	if failed > 0 {
 		return 1
 	}
 	fmt.Fprintf(stdout, "Box %q is destroyed. The workspace is untouched. To start again: ezbx init\n", t.name)
 	return 0
+}
+
+func markRemoved(list []string, removed *[]string, prefix string) {
+	for _, entry := range list {
+		if entry == prefix || strings.HasPrefix(entry, prefix+":") || strings.HasPrefix(entry, prefix+" ") {
+			*removed = append(*removed, entry)
+			return
+		}
+	}
+}
+
+func downRemovedPrefixes(out string) []string {
+	var prefixes []string
+	for _, line := range strings.Split(out, "\n") {
+		rest, ok := strings.CutPrefix(strings.TrimSpace(line), "removed ")
+		if !ok {
+			continue
+		}
+		kind, name, ok := strings.Cut(rest, " ")
+		if ok && (kind == "container" || kind == "network") {
+			prefixes = append(prefixes, fmt.Sprintf("%-9s %s", kind, name))
+		}
+	}
+	return prefixes
 }
 
 func keptText(k []keptImage) []string {

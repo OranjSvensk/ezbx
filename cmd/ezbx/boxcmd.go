@@ -49,9 +49,13 @@ func resolveBox(cfgFlag, boxFlag string) (target, error) {
 		return target{}, err
 	}
 	t := target{dirs: dirs, name: boxFlag}
-	cfg, err := config.Load(dirs.ConfigFile(cfgFlag, os.Getenv))
-	if err != nil && cfgFlag != "" {
-		return target{}, err
+	cfgFile := dirs.ConfigFile(cfgFlag, os.Getenv)
+	cfg, err := config.Load(cfgFile)
+	if err != nil {
+		missingDefault := cfgFlag == "" && os.Getenv("EZBX_CONFIG") == "" && errors.Is(statErr(cfgFile), os.ErrNotExist)
+		if !missingDefault {
+			return target{}, err
+		}
 	}
 	if err == nil {
 		t.cfg = cfg
