@@ -44,6 +44,10 @@ Usage:
   ezbx version [--json]
   ezbx status [--box NAME] [--config FILE] [--json]
   ezbx config show [--config FILE] [--json]
+  ezbx box update [--box NAME] [--config FILE] [--network MODE] [--allow HOST]...
+                  [--harness LIST] [--tools LIST] [--memory 8g] [--cpus N] [--pids N]
+                  [--readonly FOLDER]... [--board-url URL (--board-key-env NAME | --board-key-file FILE) | --clear-board]
+                  [--plan] [--json]
   ezbx tools list [--json]
   ezbx init [--plan] [--yes] [--no-start] [--box NAME] [--config FILE] [--profile NAME]
             [--list-profiles [--json]] [--url ADDRESS | --later]
@@ -71,6 +75,9 @@ Usage:
   ezbx net [airgap|off|allow|on] [--box NAME] [--json]
   ezbx net allow|remove HOST... [--box NAME]
   ezbx engine detect [--json] [--timeout 500ms] [--url ADDRESS]...
+  ezbx engine set [--config FILE] [--url ADDRESS] [--api auto|openai|lmstudio|anthropic]
+                  [--key-env NAME | --clear-key-env] [--host HOST | --clear-host]
+                  [--default-model MODEL | --clear-default-model] [--plan] [--json]
   ezbx engine use [--url ADDRESS] [--api auto|openai|lmstudio|anthropic] [--box NAME]
   ezbx gateway serve [--upstream ADDRESS] [--engine KIND] [--listen ADDRESS]
                      [--key-env NAME | --key-file FILE] [--log FILE]
@@ -187,6 +194,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) >= 2 && args[0] == "config" && args[1] == "show" {
 		return runConfigShow(args[2:], stdout, stderr)
 	}
+	if len(args) >= 2 && args[0] == "box" && args[1] == "update" {
+		return runBoxUpdate(args[2:], stdout, stderr)
+	}
 	if len(args) >= 2 && args[0] == "tools" && args[1] == "list" {
 		return runToolsList(args[2:], stdout, stderr)
 	}
@@ -210,6 +220,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(args) >= 2 && args[0] == "engine" && args[1] == "detect" {
 		return runDetect(args[2:], stdout, stderr)
+	}
+	if len(args) >= 2 && args[0] == "engine" && args[1] == "set" {
+		return runEngineSet(args[2:], stdout, stderr)
 	}
 	if len(args) >= 1 && args[0] == "init" {
 		return runInit(args[1:], stdout, stderr)

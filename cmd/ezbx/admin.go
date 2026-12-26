@@ -666,20 +666,50 @@ func runReset(args []string, stdout, stderr io.Writer) int {
 	list := fs.Bool("list", false, "list the backups")
 	yes := fs.Bool("yes", false, "don't ask")
 	noDoctor := fs.Bool("no-doctor", false, "skip the doctor's checks after starting the box again")
+	asJSON := fs.Bool("json", false, "with --list, print one JSON result")
 	words, _, err := parseInterleaved(fs, args)
 	if err != nil {
 		return 2
 	}
+	fail := func(err error) int {
+		if *asJSON {
+			return writeResult(stdout, *boxFlag, nil, err)
+		}
+		return report(stderr, err)
+	}
 	if len(words) != 0 {
-		fmt.Fprintln(stderr, "Usage: ezbx reset [--rebuild] [--restore ID] [--yes] [--no-doctor] | ezbx reset --list")
+		if *asJSON {
+			return fail(usageError("Usage: ezbx reset [--rebuild] [--restore ID] [--yes] [--no-doctor] | ezbx reset --list [--json]"))
+		}
+		fmt.Fprintln(stderr, "Usage: ezbx reset [--rebuild] [--restore ID] [--yes] [--no-doctor] | ezbx reset --list [--json]")
 		return 2
+	}
+	if *asJSON && !*list {
+		return fail(usageError("--json is only supported with --list"))
 	}
 	t, err := resolveBox(*cfgFlag, *boxFlag)
 	if err != nil {
-		return report(stderr, err)
+		return fail(err)
 	}
 	if *list {
 		ids := listBackups(t)
+		if *asJSON {
+			type backupItem struct {
+				ID        string `json:"id"`
+				SizeBytes int64  `json:"sizeBytes"`
+				HasHome   bool   `json:"hasHome"`
+			}
+			items := make([]backupItem, 0, len(ids))
+			for _, id := range ids {
+				size, _ := dirSize(filepath.Join(backupsDir(t), id))
+				items = append(items, backupItem{
+					ID:        id,
+					SizeBytes: size,
+					HasHome:   fileExists(filepath.Join(backupsDir(t), id, "home.tar")),
+				})
+			}
+			return writeResult(stdout, t.name, map[string]any{"backupsDir": backupsDir(t), "backups": items}, nil)
+		}
 		if len(ids) == 0 {
 			fmt.Fprintln(stdout, "No backups yet. ezbx reset makes one before it changes anything.")
 			return 0
