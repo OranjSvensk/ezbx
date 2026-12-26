@@ -108,6 +108,7 @@ Hermes writes one JSON record per line. Look for a `system` record with subtype 
 
 ## Release highlights
 
+- [v2.1.0](docs/releases/v2.1.0.md) adds the Antigravity CLI with your own Google account.
 - [v2.0.0](docs/releases/v2.0.0.md) adds the standalone Wails desktop GUI in [`gui/`](gui/README.md) (system tray, managed board bridge sidecar, Windows Credential Manager board keys, live build logs), Hermes Discord controls, opt-in `discord.py` pinning (`hermes.discord = true`), `hermes-discord` / `mcp-worker` profiles, and host-side Git hygiene checks. The core CLI keeps zero third-party Go dependencies and stays `contractVersion: 1` compatible.
 - [v1.0.2](docs/releases/v1.0.2.md) adds box updates and Hermes streaming. Hermes uses private Python 3.14.11. Its upstream tag is `v1.0.8` and the wheel reports `1.0.6`.
 - [v1.0.1](docs/releases/v1.0.1.md) introduced update discovery and a scheduled workflow for reviewing dependency changes.
