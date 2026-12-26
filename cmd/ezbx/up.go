@@ -230,7 +230,8 @@ func makePlan(ctx context.Context, cfg *config.Config, name string, dirs paths.D
 	}
 	if !b.NeedsEngine() {
 		fmt.Fprintf(stdout, "account: %s (model server skipped)\n", strings.Join(b.Account, ", "))
-		return plan, nil
+		plan.HomeFiles, err = renderFiles(chosen, harness.Values{})
+		return plan, err
 	}
 	eng, err := chooseEngine(ctx, cfg)
 	if err != nil {
@@ -337,6 +338,12 @@ func renderHome(cfg *config.Config, chosen []harness.Manifest, eng detect.Engine
 		}
 		values.Default = gateway.ModelAlias
 	}
+	return renderFiles(chosen, values)
+}
+
+// renderFiles fills in the harnesses' config files, refusing two that would
+// write the same one.
+func renderFiles(chosen []harness.Manifest, values harness.Values) ([]harness.File, error) {
 	var files []harness.File
 	seen := map[string]string{}
 	for _, m := range chosen {

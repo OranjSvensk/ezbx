@@ -204,7 +204,7 @@ If you change `default_model`, restart the box with `ezbx down` and `ezbx up` to
 
 ### Using your own account
 
-Claude Code can use your own Claude account in a box instead of the local model. List it under `account`:
+Claude Code and Codex can use your own account in a box instead of the local model. List them under `account`:
 
 ```toml
 [box.claude]
@@ -218,9 +218,10 @@ account   = ["claude"]
 
 ```sh
 ezbx shell claude --box claude -- auth login
+ezbx shell codex --box codex -- login --device-auth    # for a Codex box
 ```
 
-- ezbx adds the hosts Claude Code needs to the box's allowlist. `off` is refused, because the harness couldn't reach its service.
+- ezbx adds the hosts each one needs to the box's allowlist. `off` is refused, because the harness couldn't reach its service.
 - If every harness in the box uses an account, no model server is needed to start it.
 - The sign-in is separate from the one on your computer. It is kept in the agent's home, so it lasts through `ezbx down` and `up`. `ezbx reset` and `ezbx destroy` remove it.
 - **The agent can read this sign-in**, unlike a model server key. See the [threat model](threat-model.md#what-remains-residual-risks).

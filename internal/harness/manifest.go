@@ -37,6 +37,7 @@ type Manifest struct {
 	Network       Network           `json:"network"`
 	Secrets       []string          `json:"secrets"`
 	Account       *Account          `json:"account,omitempty"` // nil: it can't use an account yet
+	onAccount     bool              // set by WithAccount
 	Verified      Verified          `json:"verified"`
 }
 
@@ -84,8 +85,9 @@ type Network struct {
 // service instead of using the local model. The sign-in happens inside the
 // box and stays in the agent's home.
 type Account struct {
-	Env     map[string]string `json:"env"`     // used instead of the manifest's env
-	Domains []string          `json:"domains"` // hosts it needs, added in allow mode
+	Env     map[string]string `json:"env"`              // used instead of the manifest's env
+	Domains []string          `json:"domains"`          // hosts it needs, added in allow mode
+	Config  []ConfigFile      `json:"config,omitempty"` // used instead of the manifest's config; no placeholders
 }
 
 // Verified records what has actually been tested.
@@ -167,12 +169,12 @@ func Unsupported(list []Manifest, arch string) []string {
 }
 
 // WithAccount returns the harness set up for its maker's own service: the
-// account's environment and domains, and none of the local model's config.
+// account's environment, domains and config, and none of the local model's.
 func (m Manifest) WithAccount() (Manifest, error) {
 	if m.Account == nil {
 		return m, fmt.Errorf("%s can't be used with an account yet; take %q out of account in ezbx.toml", m.Name, m.ID)
 	}
-	m.Env, m.Config = m.Account.Env, nil
+	m.onAccount, m.Env, m.Config = true, m.Account.Env, m.Account.Config
 	m.Network.Domains = append(append([]string(nil), m.Network.Domains...), m.Account.Domains...)
 	return m, nil
 }
@@ -251,10 +253,23 @@ func (m Manifest) validate(folder string) error {
 		if len(m.Account.Domains) == 0 {
 			return fmt.Errorf("account.domains is required: the hosts the harness signs in to and uses")
 		}
+		if err := checkConfig(m.Account.Config); err != nil {
+			return fmt.Errorf("account: %w", err)
+		}
+		for _, c := range m.Account.Config {
+			if bytes.Contains(c.Content, []byte("${")) {
+				return fmt.Errorf("account config %q: placeholders are for the local model's config", c.Path)
+			}
+		}
 	}
+	return checkConfig(m.Config)
+}
 
+// checkConfig refuses files that could land outside the agent's home, twice in
+// one place, or with an unsafe mode.
+func checkConfig(config []ConfigFile) error {
 	seen := map[string]bool{}
-	for _, c := range m.Config {
+	for _, c := range config {
 		if _, err := homePath(c.Path); err != nil {
 			return err
 		}

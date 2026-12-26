@@ -67,6 +67,26 @@
 
   "secrets": [],
 
+  "account": {
+    "env": {
+      "CODEX_HOME": "/home/agent/.codex-account"
+    },
+    "domains": ["auth.openai.com", "chatgpt.com"],
+    "config": [
+      {
+        "path": "~/.codex-account/config.toml",
+        "mode": "0600",
+        "format": "toml",
+        "content": {
+          "cli_auth_credentials_store": "file",
+          "check_for_update_on_startup": false,
+          "analytics": { "enabled": false },
+          "features": { "apps": false, "plugins": false, "remote_plugin": false }
+        }
+      }
+    ]
+  },
+
   "verified": {
     "version": "0.171.0",
     "status": "verified",

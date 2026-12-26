@@ -235,6 +235,8 @@ func TestAccountManifest(t *testing.T) {
 		`{"env": {}, "domains": []}`,
 		`{"env": {"HTTPS_PROXY": "http://example.com"}, "domains": ["example.com"]}`,
 		`{"env": {"SOME_TOKEN": "x"}, "domains": ["example.com"]}`,
+		`{"env": {}, "domains": ["example.com"], "config": [{"path": "/etc/x", "mode": "0600", "content": {}}]}`,
+		`{"env": {}, "domains": ["example.com"], "config": [{"path": "~/x", "mode": "0600", "content": {"m": "${models.default.id}"}}]}`,
 	} {
 		if _, err := load(bad); err == nil {
 			t.Errorf("accepted account %s", bad)

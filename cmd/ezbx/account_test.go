@@ -54,6 +54,25 @@ func TestAccountBoxNeedsNoModelServer(t *testing.T) {
 	}
 }
 
+func TestCodexAccountGetsItsOwnSettings(t *testing.T) {
+	root := t.TempDir()
+	cfg, err := accountConfig(t, root, "network = 'allow'\nharnesses = ['codex']\naccount = ['codex']\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirs := paths.Dirs{Config: filepath.Join(root, "config"), State: filepath.Join(root, "state")}
+	plan, err := makePlan(t.Context(), cfg, "vt", dirs, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.HomeFiles) != 1 || plan.HomeFiles[0].Path != ".codex-account/config.toml" || strings.Contains(string(plan.HomeFiles[0].Data), "model") {
+		t.Errorf("unexpected settings: %+v", plan.HomeFiles)
+	}
+	if want := []string{"auth.openai.com", "chatgpt.com"}; !slices.Equal(plan.Allow, want) || plan.Env["CODEX_HOME"] != "/home/agent/.codex-account" {
+		t.Errorf("allowlist %v, environment %v", plan.Allow, plan.Env)
+	}
+}
+
 func TestAccountBesideALocalModelStillNeedsTheServer(t *testing.T) {
 	root := t.TempDir()
 	cfg, err := accountConfig(t, root, "network = 'allow'\nharnesses = ['claude', 'pi']\naccount = ['claude']\n[engine]\nurl = 'http://127.0.0.1:1'\n")
