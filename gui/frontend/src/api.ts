@@ -3,10 +3,13 @@
 
 import type {
   BoxStatus,
+  BridgeConfig,
+  BridgeStatus,
   CLIResult,
   ConfigSummary,
   DetectedEngine,
   DoctorCheck,
+  HarnessUpdateRow,
   HermesStatus,
   NetStatus,
   PlanPreview,
@@ -43,7 +46,15 @@ interface WailsApp {
   TakeSnapshot(boxName: string, note: string): Promise<CLIResult>;
   ReviewSnapshot(boxName: string, id: string, diff: boolean): Promise<CLIResult<{ snapshotId: string; changed: string[]; deleted: string[]; added: string[]; diffs?: { path: string; diff?: string; note?: string; binary?: boolean }[] }>>;
   RewindSnapshot(boxName: string, id: string): Promise<CLIResult>;
-  HarnessUpdates(): Promise<CLIResult<{ id: string; pinned: string; latest?: string; status: string; detail?: string }[]>>;
+  HarnessUpdates(): Promise<CLIResult<HarnessUpdateRow[]>>;
+  BuildBox(boxName: string): Promise<CLIResult>;
+  BridgeConfigGet(boxName: string): Promise<BridgeConfig>;
+  BridgeConfigSet(boxName: string, cfg: BridgeConfig): Promise<CLIResult>;
+  BridgeStatus(boxName: string, fallbackURL: string): Promise<BridgeStatus>;
+  BridgeStart(boxName: string): Promise<CLIResult>;
+  BridgeStop(boxName: string): Promise<CLIResult>;
+  BridgeRestart(boxName: string): Promise<CLIResult>;
+  FixGitCRLF(repoDir: string): Promise<CLIResult>;
   PickFolder(title: string): Promise<string>;
   PickFile(title: string): Promise<string>;
   StartEventStream(boxName: string): Promise<void>;

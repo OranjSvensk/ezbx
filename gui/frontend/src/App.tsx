@@ -7,9 +7,11 @@ import { getApp } from './api';
 import type {
   BoxStatus,
   BoxSummary,
+  BridgeStatus,
   ConfigSummary,
   DetectedEngine,
   DoctorCheck,
+  HarnessUpdateRow,
   HermesStatus,
   NetStatus,
   PlanPreview,
@@ -42,6 +44,13 @@ export default function App() {
   const [net, setNet] = useState<NetStatus | null>(null);
   const [hermes, setHermes] = useState<HermesStatus | null>(null);
   const [hermesLog, setHermesLog] = useState<string>('');
+  const [bridge, setBridge] = useState<BridgeStatus | null>(null);
+  const [bridgeCmd, setBridgeCmd] = useState<string>('');
+  const [bridgeArgs, setBridgeArgs] = useState<string>('');
+  const [bridgeDir, setBridgeDir] = useState<string>('');
+  const [bridgeLogOpen, setBridgeLogOpen] = useState<boolean>(false);
+  const [buildLog, setBuildLog] = useState<string[]>([]);
+  const [updates, setUpdates] = useState<HarnessUpdateRow[]>([]);
   const [events, setEvents] = useState<string[]>([]);
   const [profiles, setProfiles] = useState<StarterProfile[]>([]);
   const [catalog, setCatalog] = useState<ToolCatalog | null>(null);
@@ -104,6 +113,14 @@ export default function App() {
       } else {
         setHermes(null);
       }
+      const [brCfg, brSt] = await Promise.all([
+        app.BridgeConfigGet(boxName),
+        app.BridgeStatus(boxName, boxMeta?.board?.url ?? ''),
+      ]);
+      setBridge(brSt);
+      setBridgeCmd(brCfg.command ?? '');
+      setBridgeArgs((brCfg.args ?? []).join(' '));
+      setBridgeDir(brCfg.workDir ?? '');
     },
     [app],
   );
@@ -152,11 +169,15 @@ export default function App() {
     if (!app || !activeBox) return;
     setEvents([]);
     void app.StartEventStream(activeBox.name);
-    const off = window.runtime?.EventsOn('ezbx:event', (line) => {
+    const offEvent = window.runtime?.EventsOn('ezbx:event', (line) => {
       setEvents((prev) => [line, ...prev].slice(0, 40));
     });
+    const offBuild = window.runtime?.EventsOn('ezbx:build', (line) => {
+      setBuildLog((prev) => [...prev.slice(-199), line]);
+    });
     return () => {
-      off?.();
+      offEvent?.();
+      offBuild?.();
       void app.StopEventStream();
     };
   }, [app, activeBox?.name]);
@@ -243,6 +264,52 @@ export default function App() {
       const res = await app.RunDoctor(activeBox.name);
       if (!res.data?.checks) return showError(res.error);
       setDoctorChecks(res.data.checks);
+    });
+
+  const handleBuild = () =>
+    withBusy(async () => {
+      if (!app || !activeBox) return;
+      setBuildLog([`Building images for "${activeBox.name}"…`]);
+      const res = await app.BuildBox(activeBox.name);
+      if (!res.ok) return showError(res.error);
+      setNotice({ kind: 'ok', text: `Images for "${activeBox.name}" are up to date.` });
+      await refreshBox(activeBox.name, activeBox);
+    });
+
+  const handleBridgeAction = (action: 'save' | 'start' | 'stop' | 'restart') =>
+    withBusy(async () => {
+      if (!app || !activeBox) return;
+      if (action === 'save') {
+        const res = await app.BridgeConfigSet(activeBox.name, {
+          command: bridgeCmd.trim(),
+          args: bridgeArgs
+            .split(/\s+/)
+            .map((s) => s.trim())
+            .filter(Boolean),
+          workDir: bridgeDir.trim(),
+          portUrl: activeBox.board?.url ?? '',
+        });
+        if (!res.ok) return showError(res.error);
+        setNotice({ kind: 'ok', text: 'Saved host board bridge command.' });
+      } else {
+        const res =
+          action === 'start'
+            ? await app.BridgeStart(activeBox.name)
+            : action === 'stop'
+              ? await app.BridgeStop(activeBox.name)
+              : await app.BridgeRestart(activeBox.name);
+        if (!res.ok) return showError(res.error);
+        setNotice({ kind: 'ok', text: res.output || `Bridge ${action} done.` });
+      }
+      setBridge(await app.BridgeStatus(activeBox.name, activeBox.board?.url ?? ''));
+    });
+
+  const handleCheckUpdates = () =>
+    withBusy(async () => {
+      if (!app) return;
+      const res = await app.HarnessUpdates();
+      if (!res.data) return showError(res.error);
+      setUpdates(res.data);
     });
 
   const handleLoadSnapshots = () =>
@@ -463,6 +530,9 @@ export default function App() {
                   <button className="btn" disabled={busy || status?.state === 'stopped'} onClick={() => void handleStartStop('stop')}>
                     Stop
                   </button>
+                  <button className="btn" disabled={busy} onClick={() => void handleBuild()}>
+                    Build Image
+                  </button>
                 </div>
               </section>
 
@@ -537,8 +607,8 @@ export default function App() {
               <section className="card">
                 <div className="card-head">
                   <h2>Board Bridge</h2>
-                  <span className={`badge badge-${activeBox.board ? status?.boardRoute?.state ?? activeBox.board.keyStatus : 'skip'}`}>
-                    {activeBox.board ? status?.boardRoute?.state ?? 'configured' : 'disabled'}
+                  <span className={`badge badge-${activeBox.board ? (bridge?.listening ? 'pass' : 'fail') : 'skip'}`}>
+                    {activeBox.board ? (bridge?.listening ? 'listening' : 'stopped') : 'disabled'}
                   </span>
                 </div>
                 {activeBox.board ? (
@@ -549,11 +619,35 @@ export default function App() {
                     <div>
                       Board key: <strong>{activeBox.board.keySource}</strong> ({activeBox.board.keyStatus})
                     </div>
+                    {bridge?.address && (
+                      <div>
+                        Host port <strong className="mono">{bridge.address}</strong>:{' '}
+                        <strong>{bridge.listening ? 'reachable' : 'not listening'}</strong>
+                        {bridge.managed && bridge.pid ? ` (PID ${bridge.pid})` : ''}
+                      </div>
+                    )}
+                    {bridge?.lastError && <div style={{ color: 'var(--fail)' }}>{bridge.lastError}</div>}
                   </div>
                 ) : (
                   <div className="kv">Optional host MCP endpoint is not configured for this box.</div>
                 )}
                 <div className="controls-row">
+                  {bridge?.configured && (
+                    <>
+                      <button className="btn btn-primary" disabled={busy || bridge.managed} onClick={() => void handleBridgeAction('start')}>
+                        Start Bridge
+                      </button>
+                      <button className="btn" disabled={busy || !bridge.managed} onClick={() => void handleBridgeAction('restart')}>
+                        Restart
+                      </button>
+                      <button className="btn" disabled={busy || !bridge.managed} onClick={() => void handleBridgeAction('stop')}>
+                        Stop
+                      </button>
+                      <button className="btn" onClick={() => setBridgeLogOpen((v) => !v)}>
+                        {bridgeLogOpen ? 'Hide Logs' : 'Logs'}
+                      </button>
+                    </>
+                  )}
                   <button className="btn" onClick={() => setTab('doctor')}>
                     Check Bridge
                   </button>
@@ -599,6 +693,30 @@ export default function App() {
                 </section>
               )}
             </div>
+
+            {buildLog.length > 0 && (
+              <section className="card" style={{ marginBottom: 16 }}>
+                <div className="card-head">
+                  <h3>Build Output</h3>
+                  <button className="btn" onClick={() => setBuildLog([])}>
+                    Close
+                  </button>
+                </div>
+                <pre className="logbox">{buildLog.join('\n')}</pre>
+              </section>
+            )}
+
+            {bridgeLogOpen && bridge && (
+              <section className="card" style={{ marginBottom: 16 }}>
+                <div className="card-head">
+                  <h3>Board Bridge Log (redacted)</h3>
+                  <button className="btn" onClick={() => setBridgeLogOpen(false)}>
+                    Close
+                  </button>
+                </div>
+                <pre className="logbox">{bridge.log || '(no bridge output yet)'}</pre>
+              </section>
+            )}
 
             {hermesLog && (
               <section className="card" style={{ marginBottom: 16 }}>
@@ -911,6 +1029,59 @@ export default function App() {
             {activeBox && (
               <section className="card">
                 <div className="card-head">
+                  <h2>Host Board Bridge Sidecar (optional, runs in background)</h2>
+                </div>
+                <div className="form-grid">
+                  <div className="controls-row">
+                    <input style={{ flex: 1 }} value={bridgeCmd} onChange={(e) => setBridgeCmd(e.target.value)} placeholder="Command (e.g. python3 or node)" />
+                    <input style={{ flex: 2 }} value={bridgeArgs} onChange={(e) => setBridgeArgs(e.target.value)} placeholder="Args (e.g. bridge.py --port 18087)" />
+                  </div>
+                  <div className="controls-row">
+                    <input style={{ flex: 1 }} value={bridgeDir} onChange={(e) => setBridgeDir(e.target.value)} placeholder="Working folder (optional)" />
+                    <button
+                      className="btn"
+                      onClick={() =>
+                        void app.PickFolder('Select bridge working folder').then((d) => {
+                          if (d) setBridgeDir(d);
+                        })
+                      }
+                    >
+                      Browse…
+                    </button>
+                    <button className="btn btn-primary" disabled={busy || !bridgeCmd.trim()} onClick={() => void handleBridgeAction('save')}>
+                      Save Bridge
+                    </button>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            <section className="card">
+              <div className="card-head">
+                <h2>Harness Updates</h2>
+                <button className="btn" disabled={busy} onClick={() => void handleCheckUpdates()}>
+                  Check Registry
+                </button>
+              </div>
+              {updates.length === 0 ? (
+                <div className="kv">Compares bundled harness pins with upstream stable releases without touching running boxes.</div>
+              ) : (
+                updates.map((u) => (
+                  <div key={u.id} className="list-item">
+                    <div>
+                      <strong className="mono">{u.id}</strong> — pinned {u.pinned} → {u.latest ?? 'unknown'}
+                    </div>
+                    <span className={`badge badge-${u.status === 'up_to_date' ? 'pass' : u.status === 'update_available' ? 'warn' : 'skip'}`}>
+                      {u.status.replace(/_/g, ' ')}
+                    </span>
+                  </div>
+                ))
+              )}
+            </section>
+
+            {activeBox && (
+              <section className="card">
+                <div className="card-head">
                   <h2>Box Settings: {activeBox.name} (never alters engine/models)</h2>
                 </div>
                 <div className="form-grid">
@@ -972,6 +1143,23 @@ export default function App() {
                         {c.detail ? `: ${c.detail}` : ''}
                       </div>
                       {c.fix && <div className="fix-note">{c.fix}</div>}
+                      {c.name === 'line endings (CRLF)' && c.status === 'warn' && activeBox && (
+                        <button
+                          className="btn"
+                          style={{ marginTop: 6 }}
+                          disabled={busy}
+                          onClick={() =>
+                            void withBusy(async () => {
+                              const res = await app.FixGitCRLF(activeBox.workspace);
+                              if (!res.ok) return showError(res.error);
+                              setNotice({ kind: 'ok', text: res.output || 'Set repo-local core.autocrlf = false.' });
+                              await handleDoctor();
+                            })
+                          }
+                        >
+                          Set repo-local core.autocrlf = false
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
