@@ -107,6 +107,7 @@ Hermes writes one JSON record per line. Look for a `system` record with subtype 
 
 ## Release highlights
 
+- [v2.0.0](docs/releases/v2.0.0.md) adds the standalone Wails desktop GUI in [`gui/`](gui/README.md) (system tray, managed board bridge sidecar, Windows Credential Manager board keys, live build logs), Hermes Discord controls, opt-in `discord.py` pinning (`hermes.discord = true`), `hermes-discord` / `mcp-worker` profiles, and host-side Git hygiene checks. The core CLI keeps zero third-party Go dependencies and stays `contractVersion: 1` compatible.
 - [v1.0.2](docs/releases/v1.0.2.md) adds box updates and Hermes streaming. Hermes uses private Python 3.14.11. Its upstream tag is `v1.0.8` and the wheel reports `1.0.6`.
 - [v1.0.1](docs/releases/v1.0.1.md) introduced update discovery and a scheduled workflow for reviewing dependency changes.
 
@@ -121,6 +122,7 @@ Hermes writes one JSON record per line. Look for a `system` record with subtype 
 
 ## What's next
 
+- **Desktop GUI (`gui/`):** a standalone Wails v2 desktop app (`gui/go.mod`) ships beside the CLI with a Windows tray, managed board bridge sidecar, Windows Credential Manager board keys, and live events/build logs. See [gui/README.md](gui/README.md).
 - The macOS pilot: run and verify ezbx on a Mac with Docker Desktop. It moved past `1.0.0` because GitHub's Apple Silicon runners can't run Docker, so it needs testing on a real Mac. macOS stays experimental until then; the `arm64` harness builds it needs are done.
 - Cloud API keys through the gateway, kept out of the box like local keys.
 - More built-in harnesses, and registering your own.
