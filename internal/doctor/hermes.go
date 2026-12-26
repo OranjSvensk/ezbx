@@ -169,9 +169,12 @@ func applyHermesProbe(r *Report, p HermesProbe) {
 	}
 	if p.DiscordImport {
 		r.add(group, "discord.py dependency", Pass, "import discord succeeded", "")
-	} else {
+	} else if p.DiscordToken == "set" {
 		r.add(group, "discord.py dependency", Fail, "discord.py is not importable in the Hermes Python runtime",
 			"Install the pinned Hermes Discord extra (or inside the box as agent: python3 -m pip install --user discord.py).")
+	} else {
+		r.add(group, "discord.py dependency", Warn, "discord.py is not installed (optional; Discord bot token is not set)",
+			"Enable the hermes:discord extra when you want to run the Hermes Discord bot.")
 	}
 	if p.SQLiteVersion != "" {
 		if sqliteOlderThan343(p.SQLiteVersion) {

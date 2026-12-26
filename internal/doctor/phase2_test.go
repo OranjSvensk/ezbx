@@ -113,6 +113,22 @@ func TestApplyHermesProbeAndRedactLog(t *testing.T) {
 		t.Errorf("stale check: %+v", r.Checks)
 	}
 
+	// Without DISCORD_BOT_TOKEN set, missing discord.py should warn rather than fail doctor.
+	var noDiscord Report
+	applyHermesProbe(&noDiscord, HermesProbe{
+		DiscordToken:  "missing",
+		AllowedUsers:  "missing",
+		DiscordImport: false,
+		SQLiteVersion: "3.40.1",
+		State:         "starting",
+	})
+	if noDiscord.Failed() {
+		t.Errorf("expected missing discord.py without token not to fail: %+v", noDiscord.Checks)
+	}
+	if !hasCheck(noDiscord, "discord.py dependency", Warn, "optional") {
+		t.Errorf("expected optional warning for discord.py without token: %+v", noDiscord.Checks)
+	}
+
 	var okR Report
 	applyHermesProbe(&okR, HermesProbe{
 		DiscordToken:  "set",

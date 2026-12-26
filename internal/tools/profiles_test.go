@@ -16,8 +16,14 @@ func TestRealProfiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := strings.Join(c.ProfileIDs(), ",")
-	if got != "offline,open,python-ml,research,web-dev" {
-		t.Fatalf("ProfileIDs = %q, want offline,open,python-ml,research,web-dev", got)
+	if got != "offline,hermes-discord,mcp-worker,open,python-ml,research,web-dev" {
+		t.Fatalf("ProfileIDs = %q, want offline,hermes-discord,mcp-worker,open,python-ml,research,web-dev", got)
+	}
+	if hd := c.Profiles["hermes-discord"]; hd.Network != "allow" || strings.Join(hd.Harnesses, ",") != "hermes" || len(hd.Allow) != 3 {
+		t.Errorf("hermes-discord profile wrong: %+v", hd)
+	}
+	if mw := c.Profiles["mcp-worker"]; mw.Network != "off" || strings.Join(mw.Harnesses, ",") != "pi" || len(mw.Allow) != 0 {
+		t.Errorf("mcp-worker profile wrong: %+v", mw)
 	}
 	if off := c.Profiles["offline"]; off.Network != "off" || len(off.Allow) != 0 {
 		t.Errorf("offline profile wrong: %+v", off)

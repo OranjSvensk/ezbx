@@ -18,6 +18,8 @@ ezbx init --profile python-ml --yes
 | ID | Name | Harnesses | Tools | Network | Allowed hosts |
 |---|---|---|---|---|---|
 | `offline` | Offline coding | `pi` | `pack:coding` | `off` | none (default) |
+| `hermes-discord` | Hermes Discord | `hermes` | `pack:coding` | `allow` | `cdn.discordapp.com`, `discord.com`, `gateway.discord.gg` |
+| `mcp-worker` | MCP worker | `pi` | `pack:coding` | `off` | none |
 | `open` | Open workspace | `pi` | `pack:coding`, `pack:web`, `pack:media` | `on` | all public hosts (LAN/host still blocked) |
 | `python-ml` | Python and ML | `pi` | `pack:coding` | `allow` | `files.pythonhosted.org`, `github.com`, `huggingface.co`, `pypi.org` |
 | `research` | Research | `pi` | `pack:coding`, `pack:web` | `allow` | `arxiv.org`, `en.wikipedia.org`, `github.com`, `raw.githubusercontent.com` |

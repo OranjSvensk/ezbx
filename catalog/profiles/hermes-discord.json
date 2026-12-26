@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "hermes-discord",
+  "name": "Hermes Discord",
+  "description": "Hermes Agent with coding tools and Discord domains allowed. Pair with the opt-in hermes:discord extra and ~/.hermes/.env.",
+  "harnesses": ["hermes"],
+  "tools": ["pack:coding"],
+  "network": "allow",
+  "allow": [
+    "cdn.discordapp.com",
+    "discord.com",
+    "gateway.discord.gg"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "mcp-worker",
+  "name": "MCP worker",
+  "description": "Coding tools with no public internet, ready to connect to a host MCP board bridge over the gateway.",
+  "harnesses": ["pi"],
+  "tools": ["pack:coding"],
+  "network": "off",
+  "allow": []
+}
