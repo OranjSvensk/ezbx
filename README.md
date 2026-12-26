@@ -14,14 +14,14 @@ SPDX-License-Identifier: Apache-2.0
 
 ezbx is a one-command setup for running AI coding and agent tools inside a sandboxed container, while the model itself keeps running on your own machine.
 
-**[v1.0.2](https://github.com/OranjSvensk/ezbx/releases/tag/v1.0.2)** adds structured streaming for Hermes and a command to prepare updates for all harnesses in a box. Running boxes stay on their current images until you restart them.
+**[v2.1.0](https://github.com/OranjSvensk/ezbx/releases/tag/v2.1.0)** adds Google's Antigravity CLI (`agy`) with your own Google account, building on **[v2.0.0](https://github.com/OranjSvensk/ezbx/releases/tag/v2.0.0)**'s standalone Wails desktop GUI, Hermes Discord controls, account sign-in for Claude Code and Codex, and host-side Git hygiene checks. The core CLI keeps zero third-party Go dependencies and stays `contractVersion: 1` compatible.
 
 ## Get started
 
-Install Docker Engine 28 or later and start your local model server. [Download v1.0.2](https://github.com/OranjSvensk/ezbx/releases/tag/v1.0.2) for Windows, Linux or macOS on amd64 or arm64. Check the archive against `checksums.txt` and put the executable on your `PATH`. With Go 1.27 or later, you can also install the exact release directly.
+Install Docker Engine 28 or later and start your local model server. [Download v2.1.0](https://github.com/OranjSvensk/ezbx/releases/tag/v2.1.0) for Windows, Linux or macOS on amd64 or arm64. Check the archive against `checksums.txt` and put the executable on your `PATH`. With Go 1.27 or later, you can also install the exact release directly.
 
 ```sh
-go install github.com/OranjSvensk/ezbx/cmd/ezbx@v1.0.2
+go install github.com/OranjSvensk/ezbx/cmd/ezbx@v2.1.0
 ```
 
 ```sh
@@ -56,11 +56,13 @@ See the [setup guide](docs/getting-started.md), [example configuration](ezbx.tom
 | Images | `ezbx build` builds from pinned versions in `ezbx.lock`, with the tool packs you chose ([docs/build.md](docs/build.md)) |
 | The box | `ezbx up` / `down`, `ezbx shell [harness]`, `ezbx harness add\|remove\|list` |
 | Model servers | Any server with an OpenAI- or Anthropic-compatible API, or LM Studio's own (`openai`, `anthropic`, `lmstudio`; [docs/engine-adapters.md](docs/engine-adapters.md)); `ezbx engine detect` / `use`. All seven harnesses [select the `default` alias](docs/getting-started.md#choosing-the-default-model) when a default model is configured. |
-| Your own account | `account = ["claude"]` lets Claude Code, Codex or the Antigravity CLI use your own account in a box, with no model server needed ([how to](docs/getting-started.md#using-your-own-account)) |
+| Desktop GUI | Standalone Wails v2 app in [`gui/`](gui/README.md) with Overview cards, New Sandbox wizard, Network & Settings, Doctor, Undo & Snapshots, Windows system tray, managed board bridge sidecar, and Windows Credential Manager board keys |
+| Your own account | `account = ["claude"]`, `["codex"]`, or `["agy"]` lets Claude Code, Codex or the Antigravity CLI use your own account in a box, with no model server needed ([how to](docs/getting-started.md#using-your-own-account)) |
+| Hermes & Discord | `ezbx hermes status\|start\|stop\|restart\|logs --json`, `[box.<name>.hermes] auto_start = true`, opt-in `discord = true` (`requirements-discord.lock`), and Discord checks in `ezbx doctor` |
 | Network | `ezbx net airgap\|off\|allow\|on` switches modes. Use `ezbx net allow HOST` to approve a host. |
 | Read-only folders | Host folders the agent may read at `/readonly/<name>`, with secret files masked ([docs/readonly.md](docs/readonly.md)) |
 | Undo | `ezbx snapshot` / `review` / `rewind`; `ezbx shell` takes a snapshot first ([docs/snapshots.md](docs/snapshots.md)) |
-| For the human | `ezbx admin shell` (a separate root container), `ezbx reset` (with a backup), `ezbx destroy` (never the workspace), `ezbx doctor` ([docs/admin.md](docs/admin.md)) |
+| For the human | `ezbx admin shell` (a separate root container), `ezbx reset` (with a backup), `ezbx destroy` (never the workspace), `ezbx doctor` including host-side Git hygiene checks ([docs/admin.md](docs/admin.md)) |
 | Several boxes | `[box.<name>]` sections in one `ezbx.toml`, sharing the model server; `--box NAME` |
 | For other programs | `ezbx version --json`, `create`, `start`, `exec`, `status`, `stop`, `destroy --json`, and `ezbx events --jsonl` for live events and recent replay. ([docs/runtime-contract.md](docs/runtime-contract.md)) |
 | Local MCP board | An optional per-box route through the [gateway](docs/gateway.md) keeps the board key out of the box. |
@@ -75,6 +77,50 @@ See the [setup guide](docs/getting-started.md), [example configuration](ezbx.tom
 | Ubuntu 24.04 and 26.04 `amd64` + local Docker Engine | CI pilot with text completions for all seven harnesses and a fake model server ([setup and limits](docs/getting-started.md#native-linux-pilot)) |
 | Ubuntu 24.04 `arm64` + local Docker Engine | CI pilot with text completions for all seven harnesses and a fake model server |
 | Other Linux setups, macOS | Experimental builds ([threat model](docs/threat-model.md)) |
+
+## Desktop GUI
+
+ezbx includes a standalone Wails v2 React + TypeScript desktop app in [`gui/`](gui/README.md) with its own `gui/go.mod`, driving the CLI over `contractVersion: 1` JSON so the core CLI and gateway stay zero-dependency.
+
+> Screenshots below show sanitized demo data. Antigravity CLI (`agy`) boxes are not listed in the GUI yet—set those up from the CLI (`account = ["agy"]`, `network = "allow"`).
+
+### Run the GUI from source
+
+Build the `ezbx` CLI (or put a release binary on your `PATH`), then launch or package the desktop app from `gui/`:
+
+```sh
+# 1. Build the CLI binary in the repo root (optional if ezbx is already on PATH)
+go build -o ezbx.exe ./cmd/ezbx   # omit .exe on Linux/macOS
+
+# 2. Run in development mode or build a desktop executable
+cd gui
+wails dev                         # live dev window
+wails build                       # outputs gui/build/bin/ezbx-desktop(.exe)
+```
+
+On Windows, closing the window hides ezbx to the system tray (right-click or left-click the tray icon to restore or quit).
+
+### Screens & how to use them
+
+- **Overview:** 5 independent status cards for **Box**, **Model Engine**, **Gateway & Network** (with the live `airgap`/`off`/`allow`/`on` mode switch), **Board Bridge** (start/stop/restart host sidecar + redacted logs), and **Hermes Discord** (`auto_start` toggle, start/stop/restart, redacted logs), plus the live `ezbx events --jsonl` stream and image build trigger.
+
+![ezbx desktop Overview screen](docs/images/gui/overview.png)
+
+- **New Sandbox:** 5-step guided wizard (**Model → Profile → Harnesses & Tools → Folders & Board → Review**) with live local engine detection, starter profiles (`offline`, `hermes-discord`, `mcp-worker`, `web-dev`, etc.), OS folder/file pickers, and clear separation between host board keys and `.env` bot tokens.
+
+![ezbx desktop New Sandbox wizard](docs/images/gui/wizard.png)
+
+- **Network & Settings:** approve or remove allowed hosts (including one-click approval for recently blocked hosts), edit **Engine** and **Box** settings independently with `--plan` diff previews, configure the background **Host Board Bridge Sidecar**, run **Harness Updates**, and manage board keys in **Windows Credential Manager** (**Save Key**, **Sync to key_file**, **Delete Key** — secrets are never echoed to JS or logs).
+
+![ezbx desktop Network and Settings screen](docs/images/gui/settings.png)
+
+- **Doctor:** grouped checks for Docker, Engine, Board route (host listener vs. gateway mount), Hermes & Discord (missing `discord.py` warns when no bot token is set), Workspace & Git hygiene (with a one-click repo-local `core.autocrlf = false` button on CRLF warnings), and inside-box isolation tests.
+
+![ezbx desktop Doctor screen](docs/images/gui/doctor.png)
+
+- **Undo & Snapshots:** take manual snapshots, inspect unified diffs before touching files on your host, and rewind safely.
+
+![ezbx desktop Undo and Snapshots screen](docs/images/gui/snapshots.png)
 
 ## Update a box
 
@@ -124,11 +170,11 @@ Hermes writes one JSON record per line. Look for a `system` record with subtype 
 
 ## What's next
 
-- **Desktop GUI (`gui/`):** a standalone Wails v2 desktop app (`gui/go.mod`) ships beside the CLI with a Windows tray, managed board bridge sidecar, Windows Credential Manager board keys, and live events/build logs. See [gui/README.md](gui/README.md).
 - The macOS pilot: run and verify ezbx on a Mac with Docker Desktop. It moved past `1.0.0` because GitHub's Apple Silicon runners can't run Docker, so it needs testing on a real Mac. macOS stays experimental until then; the `arm64` harness builds it needs are done.
+- Adding Antigravity CLI (`agy`) support to the desktop GUI wizard and box selector.
+- Upgrading the Hermes Python base image beyond Debian 12 Bookworm (to resolve the informational SQLite 3.40.1 WAL-reset warning).
 - Cloud API keys through the gateway, kept out of the box like local keys.
-- More built-in harnesses, and registering your own.
-- A friendlier way in for people who just want to run a local model more safely: a simple graphical interface and tray, with a clear layout and plain choices, beside the CLI and terminal mode, which stay for technical users.
+- Cross-platform OS keychain support in `gui/` (Windows Credential Manager is already built in), plus more built-in harnesses and registering your own.
 - Other container runtimes, and a tool-calling self-test for models.
 
 ## Release history
