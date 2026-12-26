@@ -52,14 +52,23 @@ func runDoctorChecks(args []string, stdout, stderr io.Writer, skipEngine bool) i
 		skipEngine = true
 	}
 	cfg := doctor.HostConfig{
-		Box:        t.name,
-		Docker:     dockerCLI,
-		SkipEngine: skipEngine,
-		LinuxHost:  runtime.GOOS == "linux",
-		LocalAddrs: localAddrs,
+		Box:         t.name,
+		Docker:      dockerCLI,
+		SkipEngine:  skipEngine,
+		LinuxHost:   runtime.GOOS == "linux",
+		WindowsHost: runtime.GOOS == "windows",
+		LocalAddrs:  localAddrs,
 	}
-	if b := t.box(); b != nil && b.Board != nil {
-		cfg.BoardURL = b.Board.URL
+	if b := t.box(); b != nil {
+		if ws, err := workspaceOf(b); err == nil {
+			cfg.Workspace = ws
+		}
+		if slices.Contains(b.Harnesses, "hermes") {
+			cfg.HasHermes = true
+		}
+		if b.Board != nil {
+			cfg.BoardURL = b.Board.URL
+		}
 	}
 	if t.cfg != nil {
 		cfg.EngineURL = t.cfg.Engine.URL

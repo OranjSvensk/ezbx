@@ -26,15 +26,19 @@ type Docker func(ctx context.Context, args ...string) ([]byte, error)
 
 // HostConfig holds what the host checks need.
 type HostConfig struct {
-	Box        string // box name; containers are ezbx-<box>-gateway and so on
-	Docker     Docker
-	SkipEngine bool // the box is configured to start in airgap
-	LinuxHost  bool // give host-side permissions guidance on Linux
-	BoardURL   string
-	Dial       func(ctx context.Context, addr string) error            // optional host TCP probe override for tests
-	EngineURL  string                                                  // configured address, if any
-	Detect     func(ctx context.Context, extra []string) detect.Result // finds engines on this computer, also checking the extra addresses
-	LocalAddrs func() []string                                         // this computer's own non-loopback addresses
+	Box         string // box name; containers are ezbx-<box>-gateway and so on
+	Docker      Docker
+	SkipEngine  bool // the box is configured to start in airgap
+	LinuxHost   bool // give host-side permissions guidance on Linux
+	BoardURL    string
+	Dial        func(ctx context.Context, addr string) error            // optional host TCP probe override for tests
+	Workspace   string                                                  // host workspace folder for Git/CRLF hygiene checks
+	WindowsHost bool                                                    // true on Windows hosts (for CRLF check)
+	Git         GitRunner                                               // optional git runner override for tests
+	HasHermes   bool                                                    // run Hermes & Discord checks when box is running
+	EngineURL   string                                                  // configured address, if any
+	Detect      func(ctx context.Context, extra []string) detect.Result // finds engines on this computer, also checking the extra addresses
+	LocalAddrs  func() []string                                         // this computer's own non-loopback addresses
 	// Images are the images the box needs now, by kind ("gateway", "box"),
 	// worked out from the files carried in ezbx and the box's ezbx.toml.
 	// Nil skips the image checks, with ImagesNote (or a default) as the reason.
@@ -387,11 +391,15 @@ func Run(ctx context.Context, cfg HostConfig) Report {
 			r.add(gb, boxName, Pass, "running", "")
 			st, detail, fix := writableStatus(ctx, cfg, boxName)
 			r.add(gb, "agent can write the workspace", st, detail, fix)
+			if cfg.HasHermes {
+				hermesChecks(ctx, &r, cfg, boxName)
+			}
 		} else {
 			r.add(gb, boxName, Fail, "stopped", start)
 		}
 		readOnlyChecks(ctx, &r, cfg, boxName, box)
 	}
+	workspaceGitChecks(ctx, &r, cfg)
 
 	// From inside, seeing what the box sees.
 	if !insideOK {
