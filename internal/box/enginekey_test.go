@@ -212,6 +212,24 @@ func TestUpOnRunningBoxKeepsKey(t *testing.T) {
 	}
 }
 
+// If Up fails after staging the engine key, the key file and incomplete
+// gateway container are removed.
+func TestUpFailureRemovesKeyFile(t *testing.T) {
+	f := newFake()
+	f.fail = "start"
+	p := testPlan(t)
+	p.KeyEnv = "ENGINE_KEY"
+	if err := keyRunner(f, map[string]string{"ENGINE_KEY": testKey}).Up(context.Background(), p); err == nil {
+		t.Fatal("expected start failure")
+	}
+	if _, err := os.Stat(p.KeyFile()); !os.IsNotExist(err) {
+		t.Error("failed Up left the engine key file behind")
+	}
+	if f.containers[p.Names.Gateway] {
+		t.Error("failed Up left the incomplete gateway container behind")
+	}
+}
+
 // KeyFromEnv cleans the variable's value as the key file does, so the
 // start-up check and the gateway send the same key.
 func TestKeyFromEnv(t *testing.T) {

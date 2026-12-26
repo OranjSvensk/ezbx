@@ -96,8 +96,11 @@ func createAnswers(f setup.Facts, c createOptions) (setup.Result, error) {
 		}
 	}
 	res, err := setup.Gather(f, o, p)
+	if err != nil {
+		return res, err
+	}
 	res.Answers.Board = board
-	return res, err
+	return res, nil
 }
 
 // runCreate adds a box to ezbx.toml (making the file if needed) without

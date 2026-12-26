@@ -5,6 +5,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -313,7 +314,7 @@ func statErr(file string) error {
 func dockerStream(out io.Writer) func(ctx context.Context, stdin []byte, args ...string) error {
 	return func(ctx context.Context, stdin []byte, args ...string) error {
 		cmd := exec.CommandContext(ctx, "docker", args...)
-		cmd.Stdin = strings.NewReader(string(stdin))
+		cmd.Stdin = bytes.NewReader(stdin)
 		cmd.Stdout, cmd.Stderr = out, out
 		return cmd.Run()
 	}

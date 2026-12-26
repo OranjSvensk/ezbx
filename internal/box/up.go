@@ -184,10 +184,33 @@ func (r *Runner) Up(ctx context.Context, p Plan) (upErr error) {
 	}
 	// The engine's key goes to a file only the gateway mounts. Without a key,
 	// any file an earlier engine left is removed.
+	var createdGateway string
+	var stagedEngineKey, stagedBoardKey bool
+	defer func() {
+		if upErr == nil || (!stagedEngineKey && !stagedBoardKey) {
+			return
+		}
+		if createdGateway != "" {
+			cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if _, err := r.run(cleanup, "container", "rm", "--force", createdGateway); err != nil {
+				upErr = errors.Join(upErr, fmt.Errorf("could not remove the incomplete gateway: %w", err))
+				return
+			}
+		}
+		if stagedEngineKey {
+			_, err := RemoveKeyFile(p.StateDir)
+			upErr = errors.Join(upErr, err)
+		}
+		if stagedBoardKey {
+			upErr = errors.Join(upErr, removeBoardKey(p.StateDir))
+		}
+	}()
 	if p.KeyEnv != "" {
 		if err := WriteKeyFile(p.KeyFile(), key); err != nil {
 			return err
 		}
+		stagedEngineKey = true
 	} else if _, err := RemoveKeyFile(p.StateDir); err != nil {
 		return err
 	}
@@ -209,31 +232,20 @@ func (r *Runner) Up(ctx context.Context, p Plan) (upErr error) {
 	}
 
 	// The gateway, then the box.
-	var createdGateway string
 	if p.Board != nil {
 		if err := writeKeyFile(p.BoardKeyFile(), boardKey, protectBoardKey, publishBoardKey); err != nil {
 			return fmt.Errorf("staging the board key: %w", err)
 		}
-		defer func() {
-			if upErr == nil {
-				return
-			}
-			if createdGateway != "" {
-				cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-				defer cancel()
-				if _, err := r.run(cleanup, "container", "rm", "--force", createdGateway); err != nil {
-					upErr = errors.Join(upErr, fmt.Errorf("could not remove the incomplete board gateway: %w", err))
-					return
-				}
-			}
-			upErr = errors.Join(upErr, removeBoardKey(p.StateDir))
-		}()
+		stagedBoardKey = true
 	}
 	out, err := r.run(ctx, p.GatewayArgs()...)
 	if err != nil {
 		return fmt.Errorf("creating the gateway: %w%s", err, cleanupHint)
 	}
 	createdGateway = strings.TrimSpace(string(out))
+	if createdGateway == "" {
+		createdGateway = p.Names.Gateway
+	}
 	if _, err := r.run(ctx, p.ConnectInsideArgs()...); err != nil {
 		return fmt.Errorf("connecting the gateway to the inside network: %w%s", err, cleanupHint)
 	}

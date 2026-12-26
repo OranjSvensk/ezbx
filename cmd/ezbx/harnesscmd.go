@@ -104,7 +104,11 @@ func runHarness(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "Usage: ezbx harness update --box NAME [--config FILE]")
 			return 2
 		}
-		code := runBuild([]string{"--box=" + *box, "--config=" + *configFile}, stdout, stderr)
+		buildArgs := []string{"--box=" + *box}
+		if *configFile != "" {
+			buildArgs = append(buildArgs, "--config="+*configFile)
+		}
+		code := runBuild(buildArgs, stdout, stderr)
 		if code == 0 {
 			fmt.Fprintln(stdout, "Prepared the harness pins bundled with this ezbx version. Restart the box with ezbx down and ezbx up when ready.")
 		}
