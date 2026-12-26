@@ -75,6 +75,8 @@ export default function App() {
   const [boxBoardSource, setBoxBoardSource] = useState<'key_file' | 'key_env'>('key_file');
   const [boxBoardKeyRef, setBoxBoardKeyRef] = useState('');
   const [boxPlan, setBoxPlan] = useState<PlanPreview | null>(null);
+  const [credStatus, setCredStatus] = useState<{ supported: boolean; stored: boolean; target: string } | null>(null);
+  const [credSecret, setCredSecret] = useState('');
 
   // Wizard state.
   const [wizStep, setWizStep] = useState(0);
@@ -113,14 +115,17 @@ export default function App() {
       } else {
         setHermes(null);
       }
-      const [brCfg, brSt] = await Promise.all([
+      const [brCfg, brSt, credRes] = await Promise.all([
         app.BridgeConfigGet(boxName),
         app.BridgeStatus(boxName, boxMeta?.board?.url ?? ''),
+        app.BoardKeyCredStatus(boxName),
       ]);
       setBridge(brSt);
       setBridgeCmd(brCfg.command ?? '');
       setBridgeArgs((brCfg.args ?? []).join(' '));
       setBridgeDir(brCfg.workDir ?? '');
+      if (credRes.ok && credRes.data) setCredStatus(credRes.data);
+      else setCredStatus(null);
     },
     [app],
   );
@@ -1109,6 +1114,67 @@ export default function App() {
                     </select>
                     <input style={{ flex: 1 }} value={boxBoardKeyRef} onChange={(e) => setBoxBoardKeyRef(e.target.value)} placeholder="board key file or env var" />
                   </div>
+                  {credStatus?.supported && (
+                    <div className="controls-row" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span className={`badge badge-${credStatus.stored ? 'pass' : 'skip'}`}>
+                        {credStatus.stored ? 'key stored' : 'no saved key'}
+                      </span>
+                      <span className="muted mono" style={{ fontSize: 12 }}>{credStatus.target}</span>
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        style={{ flex: 1, minWidth: 180 }}
+                        value={credSecret}
+                        onChange={(e) => setCredSecret(e.target.value)}
+                        placeholder="Board key for Windows Credential Manager"
+                      />
+                      <button
+                        className="btn"
+                        disabled={busy || !credSecret.trim()}
+                        onClick={() =>
+                          void withBusy(async () => {
+                            const res = await app.BoardKeyCredSave(activeBox.name, credSecret);
+                            if (!res.ok) return showError(res.error);
+                            setCredSecret('');
+                            const st = await app.BoardKeyCredStatus(activeBox.name);
+                            if (st.ok && st.data) setCredStatus(st.data);
+                            setNotice({ kind: 'ok', text: res.output || 'Saved board key to Windows Credential Manager.' });
+                          })
+                        }
+                      >
+                        Save Key
+                      </button>
+                      <button
+                        className="btn"
+                        disabled={busy || !credStatus.stored || boxBoardSource !== 'key_file' || !boxBoardKeyRef.trim()}
+                        title="Writes the stored key to a private 0600 key_file path without exposing it to JS or logs"
+                        onClick={() =>
+                          void withBusy(async () => {
+                            const res = await app.BoardKeyCredSyncFile(activeBox.name, boxBoardKeyRef.trim());
+                            if (!res.ok) return showError(res.error);
+                            setNotice({ kind: 'ok', text: res.output || 'Synced board key to private key file.' });
+                          })
+                        }
+                      >
+                        Sync to key_file
+                      </button>
+                      <button
+                        className="btn"
+                        disabled={busy || !credStatus.stored}
+                        onClick={() =>
+                          void withBusy(async () => {
+                            const res = await app.BoardKeyCredDelete(activeBox.name);
+                            if (!res.ok) return showError(res.error);
+                            const st = await app.BoardKeyCredStatus(activeBox.name);
+                            if (st.ok && st.data) setCredStatus(st.data);
+                            setNotice({ kind: 'ok', text: res.output || 'Removed board key from Windows Credential Manager.' });
+                          })
+                        }
+                      >
+                        Delete Key
+                      </button>
+                    </div>
+                  )}
                   <div className="controls-row">
                     <button className="btn" disabled={busy} onClick={() => void handleBoxUpdate(true)}>
                       Preview Diff
