@@ -12,16 +12,17 @@ import (
 	"github.com/OranjSvensk/ezbx/internal/images"
 )
 
-// The shipped manifests: every harness builds on amd64 and arm64 today.
+// The shipped manifests: every harness builds on amd64, and all but the
+// Antigravity CLI on arm64.
 // Changing a manifest's architectures should change this test on purpose.
 func TestShippedArchitectures(t *testing.T) {
 	all, err := harness.LoadFS(harnesses.FS)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, arch := range []string{"amd64", "arm64"} {
-		if got := harness.Unsupported(all, arch); len(got) != 0 {
-			t.Errorf("not on %s: %v", arch, got)
+	for arch, want := range map[string]string{"amd64": "", "arm64": "agy"} {
+		if got := strings.Join(harness.Unsupported(all, arch), ","); got != want {
+			t.Errorf("not on %s: %s, want %s", arch, got, want)
 		}
 	}
 }

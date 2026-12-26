@@ -73,6 +73,19 @@ func TestCodexAccountGetsItsOwnSettings(t *testing.T) {
 	}
 }
 
+func TestAntigravityNeedsAnAccount(t *testing.T) {
+	for settings, ok := range map[string]bool{"account = ['agy']\n": true, "": false} {
+		cfg, err := accountConfig(t, t.TempDir(), "network = 'allow'\nharnesses = ['agy']\n"+settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := cfg.Get("vt")
+		if _, err := boxHarnesses(b); (err == nil) != ok {
+			t.Errorf("%q: got %v", settings, err)
+		}
+	}
+}
+
 func TestAccountBesideALocalModelStillNeedsTheServer(t *testing.T) {
 	root := t.TempDir()
 	cfg, err := accountConfig(t, root, "network = 'allow'\nharnesses = ['claude', 'pi']\naccount = ['claude']\n[engine]\nurl = 'http://127.0.0.1:1'\n")
@@ -141,7 +154,11 @@ func TestCreateWithAnAccount(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("create failed: %+v", env)
 	}
+	if code, env, _ := createJSON(t, "--box", "agy", "--workspace", filepath.Join(work, "agy"), "--network", "allow", "--harness", "agy", "--account", "agy", "--tools", "none"); code != 0 {
+		t.Fatalf("create with Antigravity failed: %+v", env)
+	}
 	for _, bad := range [][]string{
+		{"--network", "allow", "--harness", "agy"},
 		{"--network", "allow", "--harness", "pi", "--account", "pi"},
 		{"--network", "allow", "--harness", "pi", "--account", "claude"},
 		{"--network", "off", "--harness", "claude", "--account", "claude"},

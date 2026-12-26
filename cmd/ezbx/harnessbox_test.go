@@ -111,13 +111,16 @@ func TestHarnessEnv(t *testing.T) {
 }
 
 func TestImageSpecsHarnesses(t *testing.T) {
-	// Without a config: every verified harness.
+	// Without a config: every verified harness that works with a local model.
 	_, all, err := imageSpecs(nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(all.Harnesses) != 7 {
 		t.Fatalf("got %d harnesses, want 7", len(all.Harnesses))
+	}
+	if bad := harness.Unsupported(all.Harnesses, "arm64"); len(bad) != 0 {
+		t.Errorf("a build with no config can't run on arm64 because of %v", bad)
 	}
 	for _, m := range all.Harnesses {
 		if m.Verified.Status != "verified" {

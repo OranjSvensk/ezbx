@@ -423,8 +423,13 @@ func askHarnesses(f Facts, o Options, a *Answers, p *Prompter) error {
 		return errors.New("internal error: no verified harness to offer")
 	}
 	fmt.Fprintln(p.Out, "\nHarnesses (the agent tools installed in the box)")
+	// init sets up a local model, so a harness that can't use one is only
+	// offered when the box has it already or it was asked for by name.
+	offered := slices.DeleteFunc(slices.Clone(f.Harnesses), func(m harness.Manifest) bool {
+		return m.Account != nil && m.Account.Required && !slices.Contains(a.Harnesses, m.ID) && !slices.Contains(o.Harnesses, m.ID)
+	})
 	index := map[string]int{}
-	for i, m := range f.Harnesses {
+	for i, m := range offered {
 		index[m.ID] = i + 1
 		fmt.Fprintf(p.Out, "  %d. %-12s %s, %s\n", i+1, m.Name, m.Install.Version, m.Verified.Status)
 	}
@@ -437,7 +442,7 @@ func askHarnesses(f Facts, o Options, a *Answers, p *Prompter) error {
 		if n, ok := index[id]; ok {
 			nums = append(nums, strconv.Itoa(n))
 		} else if len(o.Harnesses) > 0 {
-			return fmt.Errorf("harness %q is not available (verified ones: %s)", id, harnessIDs(f.Harnesses))
+			return fmt.Errorf("harness %q is not available here (verified ones: %s)", id, harnessIDs(offered))
 		}
 	}
 	if len(nums) == 0 {
@@ -452,12 +457,12 @@ func askHarnesses(f Facts, o Options, a *Answers, p *Prompter) error {
 		seen := map[int]bool{}
 		for _, part := range strings.Split(s, ",") {
 			n, err := strconv.Atoi(strings.TrimSpace(part))
-			if err != nil || n < 1 || n > len(f.Harnesses) {
-				return fmt.Errorf("Type numbers from 1 to %d, such as 1.", len(f.Harnesses))
+			if err != nil || n < 1 || n > len(offered) {
+				return fmt.Errorf("Type numbers from 1 to %d, such as 1.", len(offered))
 			}
 			if !seen[n] {
 				seen[n] = true
-				chosen = append(chosen, f.Harnesses[n-1].ID)
+				chosen = append(chosen, offered[n-1].ID)
 			}
 		}
 		return nil

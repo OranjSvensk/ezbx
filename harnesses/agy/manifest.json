@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "id": "agy",
+  "name": "Antigravity CLI",
+  "kind": "coding",
+
+  "install": {
+    "type": "binary",
+    "package": "antigravity-cli",
+    "version": "1.6.4",
+    "script": "install.sh"
+  },
+
+  "binary": "agy",
+  "runtime": "binary",
+  "architectures": ["amd64"],
+  "tools": [],
+
+  "env": {},
+
+  "config": [],
+
+  "launch": {
+    "command": ["agy"],
+    "cwd": "/workspace"
+  },
+
+  "autonomy": {
+    "flag": "--dangerously-skip-permissions",
+    "note": "Approves every tool request without asking. Only ever used inside the box."
+  },
+
+  "network": {
+    "domains": [],
+    "optional": {}
+  },
+
+  "secrets": [],
+
+  "account": {
+    "required": true,
+    "env": {
+      "AGY_CLI_DISABLE_AUTO_UPDATE": "true"
+    },
+    "domains": [
+      "aicode.googleapis.com",
+      "cloudcode-pa.googleapis.com",
+      "daily-cloudcode-pa.googleapis.com",
+      "oauth2.googleapis.com",
+      "www.googleapis.com"
+    ]
+  },
+
+  "verified": {
+    "version": "1.6.4",
+    "status": "verified",
+    "observedOn": "2026-12-26",
+    "reverify": false,
+    "notes": "Google's own Linux x64 program from its release storage, pinned by version and SHA-512. It can't use a local model, so it always needs an account. In a container it keeps its sign-in in a file instead of a system keyring. Its usage command needs www.googleapis.com. It also tries play.googleapis.com, which works fine blocked."
+  }
+}

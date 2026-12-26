@@ -19,6 +19,13 @@ dockerfile = "docker/box.Dockerfile"
 NODE_IMAGE = "node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54"
 HERMES_IMAGE = "python:3.14-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85"
 
+[harnesses.agy]
+type = "binary"
+package = "antigravity-cli"
+version = "1.6.4"
+verified = "verified"
+tools = []
+
 [harnesses.claude]
 type = "npm"
 package = "@anthropic-ai/claude-code"

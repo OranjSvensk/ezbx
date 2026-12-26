@@ -85,9 +85,10 @@ type Network struct {
 // service instead of using the local model. The sign-in happens inside the
 // box and stays in the agent's home.
 type Account struct {
-	Env     map[string]string `json:"env"`              // used instead of the manifest's env
-	Domains []string          `json:"domains"`          // hosts it needs, added in allow mode
-	Config  []ConfigFile      `json:"config,omitempty"` // used instead of the manifest's config; no placeholders
+	Required bool              `json:"required,omitempty"` // it can't use a local model at all
+	Env      map[string]string `json:"env"`                // used instead of the manifest's env
+	Domains  []string          `json:"domains"`            // hosts it needs, added in allow mode
+	Config   []ConfigFile      `json:"config,omitempty"`   // used instead of the manifest's config; no placeholders
 }
 
 // Verified records what has actually been tested.

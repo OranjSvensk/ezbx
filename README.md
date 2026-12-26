@@ -44,7 +44,7 @@ See the [setup guide](docs/getting-started.md), [example configuration](ezbx.tom
 - **The model stays on your machine.** Whatever program serves your model keeps full access to your GPU and models. ezbx works with any server that offers an OpenAI- or Anthropic-compatible API (with better model facts from LM Studio's own API), so there is no list of supported engines.
 - **You choose the workspace.** Agents run in a container and can only write to folders you choose.
 - **One stable address between them.** A small gateway lets the box talk to your model server, so moving to another server or port doesn't mean reconfiguring every tool.
-- **You choose the harnesses.** Pick from Pi, OpenCode, oh-my-pi, Codex CLI, Claude Code, Hermes Agent and OpenClaw, in any combination. Each one's install method is verified and pinned in `ezbx.lock`.
+- **You choose the harnesses.** Pick from Pi, OpenCode, oh-my-pi, Codex CLI, Claude Code, Hermes Agent and OpenClaw, in any combination. The Antigravity CLI works too, with your own Google account. Each one's install method is verified and pinned in `ezbx.lock`.
 - **Network on or off.** Choose `airgap` to block model and internet access, `off` for the local model, `allow` for approved hosts or `on` for public internet access.
 - **Root stays with you.** The agent runs as an unprivileged user. Admin access is reserved for the human.
 
@@ -56,7 +56,7 @@ See the [setup guide](docs/getting-started.md), [example configuration](ezbx.tom
 | Images | `ezbx build` builds from pinned versions in `ezbx.lock`, with the tool packs you chose ([docs/build.md](docs/build.md)) |
 | The box | `ezbx up` / `down`, `ezbx shell [harness]`, `ezbx harness add\|remove\|list` |
 | Model servers | Any server with an OpenAI- or Anthropic-compatible API, or LM Studio's own (`openai`, `anthropic`, `lmstudio`; [docs/engine-adapters.md](docs/engine-adapters.md)); `ezbx engine detect` / `use`. All seven harnesses [select the `default` alias](docs/getting-started.md#choosing-the-default-model) when a default model is configured. |
-| Your own account | `account = ["claude"]` lets Claude Code or Codex use your own account in a box, with no model server needed ([how to](docs/getting-started.md#using-your-own-account)) |
+| Your own account | `account = ["claude"]` lets Claude Code, Codex or the Antigravity CLI use your own account in a box, with no model server needed ([how to](docs/getting-started.md#using-your-own-account)) |
 | Network | `ezbx net airgap\|off\|allow\|on` switches modes. Use `ezbx net allow HOST` to approve a host. |
 | Read-only folders | Host folders the agent may read at `/readonly/<name>`, with secret files masked ([docs/readonly.md](docs/readonly.md)) |
 | Undo | `ezbx snapshot` / `review` / `rewind`; `ezbx shell` takes a snapshot first ([docs/snapshots.md](docs/snapshots.md)) |
