@@ -44,7 +44,7 @@ var contractCodes = []string{
 
 // features are the contract features this ezbx has. A caller checks for the
 // ones it needs (ezbx version --json).
-var features = []string{"board-route", "error-codes-v2", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"}
+var features = []string{"board-key-file", "board-route", "error-codes-v2", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"}
 
 // envelope is the one object a --json command prints.
 type envelope struct {

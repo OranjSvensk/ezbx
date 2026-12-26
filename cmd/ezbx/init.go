@@ -6,6 +6,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -44,6 +45,7 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 	yes := fs.Bool("yes", false, "take every default without asking")
 	noStart := fs.Bool("no-start", false, "write the config, but don't start the box")
 	listProfiles := fs.Bool("list-profiles", false, "list starter profiles and exit")
+	asJSON := fs.Bool("json", false, "with --list-profiles, print JSON")
 	var o setup.Options
 	fs.StringVar(&o.Box, "box", "", "the box to set up: one in ezbx.toml, or a new one to add beside the others")
 	fs.StringVar(&o.Profile, "profile", "", "starter profile: offline, open, python-ml, research or web-dev")
@@ -81,8 +83,20 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return report(stderr, fmt.Errorf("internal error loading the tool catalogue: %w", err))
 		}
+		if *asJSON {
+			profiles := make([]tools.Profile, 0, len(cat.Profiles))
+			for _, id := range cat.ProfileIDs() {
+				profiles = append(profiles, cat.Profiles[id])
+			}
+			out, _ := json.MarshalIndent(profiles, "", "  ")
+			fmt.Fprintln(stdout, string(out))
+			return 0
+		}
 		fmt.Fprint(stdout, setup.FormatProfiles(cat))
 		return 0
+	}
+	if *asJSON {
+		return report(stderr, usageError("--json is only supported with --list-profiles"))
 	}
 	if o.Profile != "" {
 		cat, err := tools.Load(catalog.FS)

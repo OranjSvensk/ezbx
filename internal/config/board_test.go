@@ -26,3 +26,33 @@ func TestBoardURL(t *testing.T) {
 		}
 	}
 }
+
+func TestBoardKeySources(t *testing.T) {
+	good := []Board{
+		{URL: "http://127.0.0.1:18087/mcp", KeyEnv: "BOARD_KEY"},
+		{URL: "http://127.0.0.1:18087/mcp", KeyFile: "~/secrets/board.key"},
+		{URL: "http://127.0.0.1:18087/mcp", KeyFile: `C:\Users\Example\secrets\board.key`},
+		{URL: "http://127.0.0.1:18087/mcp", KeyFile: "/home/example/.config/ezbx/board.key"},
+	}
+	for _, b := range good {
+		if err := b.Check(); err != nil {
+			t.Errorf("refused %+v: %v", b, err)
+		}
+	}
+	if good[0].KeySource() != "key_env" || good[1].KeySource() != "key_file" || (Board{}).KeySource() != "" {
+		t.Error("unexpected KeySource values")
+	}
+	bad := []Board{
+		{URL: "http://127.0.0.1:18087/mcp"},
+		{URL: "http://127.0.0.1:18087/mcp", KeyEnv: "BOARD_KEY", KeyFile: "~/board.key"},
+		{URL: "http://127.0.0.1:18087/mcp", KeyEnv: "not-valid"},
+		{URL: "http://127.0.0.1:18087/mcp", KeyFile: "relative/board.key"},
+		{URL: "http://127.0.0.1:18087/mcp", KeyFile: "   "},
+		{URL: "http://127.0.0.1:18087/mcp", KeyFile: "/tmp/bad\nfile"},
+	}
+	for _, b := range bad {
+		if err := b.Check(); err == nil {
+			t.Errorf("accepted invalid board config %+v", b)
+		}
+	}
+}

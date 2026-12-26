@@ -43,15 +43,17 @@ Usage:
   ezbx [--version] [help]
   ezbx version [--json]
   ezbx status [--box NAME] [--config FILE] [--json]
+  ezbx config show [--config FILE] [--json]
+  ezbx tools list [--json]
   ezbx init [--plan] [--yes] [--no-start] [--box NAME] [--config FILE] [--profile NAME]
-            [--list-profiles] [--url ADDRESS | --later]
+            [--list-profiles [--json]] [--url ADDRESS | --later]
             [--api auto|openai|lmstudio|anthropic] [--key-env NAME] [--reasoning]
             [--harness pi,opencode,omp,codex,claude,hermes,openclaw]
             [--tools pack:coding,ffmpeg|none] [--workspace PATH]
             [--network airgap|off|allow|on] [--memory 8g]
   ezbx create --box NAME --workspace FOLDER [--network MODE] [--allow HOST]...
               [--readonly FOLDER]... [--harness LIST] [--tools LIST]
-              [--profile NAME] [--memory 8g] [--board-url URL --board-key-env NAME]
+              [--profile NAME] [--memory 8g] [--board-url URL (--board-key-env NAME | --board-key-file FILE)]
               [--config FILE] [--json]
   ezbx build [--box NAME] [--config FILE] [--prune [--yes]]
   ezbx up [--box NAME] [--config FILE] [--no-doctor]
@@ -66,7 +68,7 @@ Usage:
   ezbx admin shell [--net] [--box NAME] [-- COMMAND...]
   ezbx reset [--rebuild] [--restore ID] [--yes] [--no-doctor] | ezbx reset --list
   ezbx destroy [--box NAME] [--remove-config] [--images] [--yes] [--json]
-  ezbx net [airgap|off|allow|on] [--box NAME]
+  ezbx net [airgap|off|allow|on] [--box NAME] [--json]
   ezbx net allow|remove HOST... [--box NAME]
   ezbx engine detect [--json] [--timeout 500ms] [--url ADDRESS]...
   ezbx engine use [--url ADDRESS] [--api auto|openai|lmstudio|anthropic] [--box NAME]
@@ -181,6 +183,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(args) >= 1 && args[0] == "version" {
 		return runVersion(args[1:], stdout, stderr)
+	}
+	if len(args) >= 2 && args[0] == "config" && args[1] == "show" {
+		return runConfigShow(args[2:], stdout, stderr)
+	}
+	if len(args) >= 2 && args[0] == "tools" && args[1] == "list" {
+		return runToolsList(args[2:], stdout, stderr)
 	}
 	if len(args) >= 1 && args[0] == "status" {
 		return runStatus(args[1:], stdout, stderr)
