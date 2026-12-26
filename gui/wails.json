@@ -1,0 +1,13 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "ezbx-gui",
+  "outputfilename": "ezbx-desktop",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "Ryan V.",
+    "email": "329866350+OranjSvensk@users.noreply.github.com"
+  }
+}
