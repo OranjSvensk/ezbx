@@ -39,6 +39,21 @@ func TestHermesAutoStartConfigAndBoxUpdate(t *testing.T) {
 	if code := run([]string{"box", "update", "--box", "main", "--no-hermes-autostart", "--json"}, &out, &errOut); code != 0 || strings.Contains(out.String(), `"hermesAutoStart":true`) {
 		t.Fatalf("disable autostart: %d %s / %s", code, out.String(), errOut.String())
 	}
+
+	// Refused when hermes.discord is set without hermes in harnesses.
+	if _, err := config.Parse("version = 1\n[box.main]\nworkspace = '/w'\nharnesses = ['pi']\n[box.main.hermes]\ndiscord = true\n"); err == nil {
+		t.Fatal("expected refusal when hermes is missing for hermes.discord")
+	}
+	out.Reset()
+	errOut.Reset()
+	if code := run([]string{"box", "update", "--box", "main", "--hermes-autostart", "--hermes-discord", "--json"}, &out, &errOut); code != 0 || !strings.Contains(out.String(), `"hermesDiscord":true`) || !strings.Contains(out.String(), `"hermesAutoStart":true`) {
+		t.Fatalf("enable discord+autostart: %d %s / %s", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	errOut.Reset()
+	if code := run([]string{"box", "update", "--box", "main", "--no-hermes-discord", "--json"}, &out, &errOut); code != 0 || strings.Contains(out.String(), `"hermesDiscord":true`) || !strings.Contains(out.String(), `"hermesAutoStart":true`) {
+		t.Fatalf("disable discord while keeping autostart: %d %s / %s", code, out.String(), errOut.String())
+	}
 }
 
 func TestHermesCLIValidation(t *testing.T) {

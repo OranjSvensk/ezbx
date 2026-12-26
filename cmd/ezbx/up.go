@@ -207,7 +207,7 @@ func makePlan(ctx context.Context, cfg *config.Config, name string, dirs paths.D
 	if err != nil {
 		return box.Plan{}, err
 	}
-	gw, bx, err := imageSpecs(b.Tools, b.Harnesses)
+	gw, bx, err := imageSpecsForBox(b)
 	if err != nil {
 		return box.Plan{}, err
 	}

@@ -22,19 +22,21 @@ ARG HARNESS_STAGE=base
 
 # BuildKit skips this branch for boxes without Hermes.
 FROM ${HERMES_IMAGE} AS hermes-fetch
+ARG HERMES_DISCORD=0
 WORKDIR /tmp
 COPY harnesses/hermes/ /tmp/
 USER nobody
 ENV HOME=/tmp PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN --mount=type=secret,id=ezbx_extra_ca,mode=0444 --mount=type=tmpfs,target=/tmp/certs sh install.sh fetch
+RUN --mount=type=secret,id=ezbx_extra_ca,mode=0444 --mount=type=tmpfs,target=/tmp/certs HERMES_DISCORD="${HERMES_DISCORD}" sh install.sh fetch
 
 FROM hermes-fetch AS hermes-wheel
 RUN --network=none sh install.sh build
 
 # Only the wheel crosses from the source build into the clean installer.
 FROM hermes-fetch AS hermes
+ARG HERMES_DISCORD=0
 COPY --from=hermes-wheel /tmp/deps/hermes_agent-*.whl /tmp/deps/
-RUN --network=none sh install.sh install
+RUN --network=none HERMES_DISCORD="${HERMES_DISCORD}" sh install.sh install
 
 FROM ${NODE_IMAGE} AS base
 # Debian packages come from the dated snapshot the base image was made from,

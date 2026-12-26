@@ -655,5 +655,15 @@ func TestHermesPrivateRuntime(t *testing.T) {
 			!strings.Contains(string(lock), "\nhermes-agent=="+m.Install.WheelVersion+" --hash=sha256:") {
 			t.Error("Hermes source or wheel pin disagrees with the manifest")
 		}
+		withDiscord, err := BoxWithOptions(ezbx.Source, []harness.Manifest{m}, cat, nil, BoxOptions{HermesDiscord: true})
+		if err != nil {
+			t.Fatalf("BoxWithOptions(HermesDiscord): %v", err)
+		}
+		if !strings.Contains(strings.Join(withDiscord.BuildArgs(), " "), "HERMES_DISCORD=1") {
+			t.Errorf("expected HERMES_DISCORD=1 in build args: %v", withDiscord.BuildArgs())
+		}
+		if withDiscord.Inputs == box.Inputs {
+			t.Error("expected HermesDiscord=true to produce a distinct box image hash")
+		}
 	}
 }

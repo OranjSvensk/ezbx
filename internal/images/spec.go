@@ -82,7 +82,18 @@ func Gateway(src fs.FS) (Spec, error) {
 // carries what it uses; each one's own tools are added to the chosen ones.
 // The Dockerfile runs every install script in the build files, so the
 // harnesses given decide what is installed.
+// BoxOptions holds optional per-box image build switches that do not alter
+// default image hashes when left at their zero values.
+type BoxOptions struct {
+	HermesDiscord bool // install the pinned opt-in Hermes Discord extra (requirements-discord.lock)
+}
+
 func Box(src fs.FS, hs []harness.Manifest, cat *tools.Catalog, chosen []string) (Spec, error) {
+	return BoxWithOptions(src, hs, cat, chosen, BoxOptions{})
+}
+
+// BoxWithOptions works like Box, adding optional build inputs enabled in opts.
+func BoxWithOptions(src fs.FS, hs []harness.Manifest, cat *tools.Catalog, chosen []string, opts BoxOptions) (Spec, error) {
 	if len(hs) == 0 {
 		return Spec{}, fmt.Errorf("the box image needs at least one harness")
 	}
@@ -125,6 +136,10 @@ func Box(src fs.FS, hs []harness.Manifest, cat *tools.Catalog, chosen []string) 
 	}
 	if contains(ids, "hermes") {
 		s.Args = append(s.Args, [2]string{"HARNESS_STAGE", "with-hermes"})
+		if opts.HermesDiscord {
+			s.files = append(s.files, "harnesses/hermes/requirements-discord.lock")
+			s.Args = append(s.Args, [2]string{"HERMES_DISCORD", "1"})
+		}
 	}
 	return s.finish()
 }

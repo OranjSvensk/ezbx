@@ -129,7 +129,7 @@ func expectedImages(t target) (map[string]doctor.Image, string) {
 	if !ok {
 		return nil, fmt.Sprintf("ezbx.toml has no box %q to compare with", t.name)
 	}
-	gw, bx, err := imageSpecs(b.Tools, b.Harnesses)
+	gw, bx, err := imageSpecsForBox(b)
 	if err != nil {
 		return nil, "can't work out the images from ezbx.toml: " + err.Error()
 	}

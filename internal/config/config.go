@@ -53,6 +53,7 @@ type Box struct {
 // Hermes holds optional runtime settings for the Hermes Agent harness.
 type Hermes struct {
 	AutoStart bool `toml:"auto_start"` // start `hermes gateway run` when the box starts
+	Discord   bool `toml:"discord"`    // install the pinned opt-in discord.py extra in the box image
 }
 
 // Snapshots says what snapshots of the workspace leave out and how many
@@ -317,6 +318,9 @@ func (b *Box) check(name string) error {
 	}
 	if b.Hermes != nil && b.Hermes.AutoStart && !slices.Contains(b.Harnesses, "hermes") {
 		return errors.New(p + `hermes.auto_start needs "hermes" in harnesses`)
+	}
+	if b.Hermes != nil && b.Hermes.Discord && !slices.Contains(b.Harnesses, "hermes") {
+		return errors.New(p + `hermes.discord needs "hermes" in harnesses`)
 	}
 	for _, h := range b.Allow {
 		if !HostName(h) {

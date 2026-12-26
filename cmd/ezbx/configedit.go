@@ -60,6 +60,8 @@ func runBoxUpdate(args []string, stdout, stderr io.Writer) int {
 	boardKeyFile := fs.String("board-key-file", "", "private host file holding the board token")
 	hermesAutoStart := fs.Bool("hermes-autostart", false, "start hermes gateway run automatically when the box starts")
 	noHermesAutoStart := fs.Bool("no-hermes-autostart", false, "turn off automatic Hermes gateway startup")
+	hermesDiscord := fs.Bool("hermes-discord", false, "install the pinned opt-in discord.py extra in the Hermes box image")
+	noHermesDiscord := fs.Bool("no-hermes-discord", false, "do not install the opt-in discord.py extra in the Hermes box image")
 
 	words, rest, err := parseInterleaved(fs, args)
 	if err != nil {
@@ -241,10 +243,29 @@ func runBoxUpdate(args []string, stdout, stderr io.Writer) int {
 	if *hermesAutoStart && *noHermesAutoStart {
 		return fail(name, usageError("--hermes-autostart and --no-hermes-autostart cannot be used together"))
 	}
-	if *hermesAutoStart {
-		a.Hermes = &config.Hermes{AutoStart: true}
-	} else if *noHermesAutoStart {
-		a.Hermes = nil
+	if *hermesDiscord && *noHermesDiscord {
+		return fail(name, usageError("--hermes-discord and --no-hermes-discord cannot be used together"))
+	}
+	if *hermesAutoStart || *noHermesAutoStart || *hermesDiscord || *noHermesDiscord {
+		var h config.Hermes
+		if a.Hermes != nil {
+			h = *a.Hermes
+		}
+		if *hermesAutoStart {
+			h.AutoStart = true
+		} else if *noHermesAutoStart {
+			h.AutoStart = false
+		}
+		if *hermesDiscord {
+			h.Discord = true
+		} else if *noHermesDiscord {
+			h.Discord = false
+		}
+		if h.AutoStart || h.Discord {
+			a.Hermes = &h
+		} else {
+			a.Hermes = nil
+		}
 	}
 
 	changes := diffAnswers(old, a)
@@ -452,6 +473,15 @@ func diffAnswers(old, next setup.Answers) []string {
 	}
 	if auto(old.Hermes) != auto(next.Hermes) {
 		out = append(out, fmt.Sprintf("%-10s %s -> %s", "hermes.auto_start", auto(old.Hermes), auto(next.Hermes)))
+	}
+	disc := func(h *config.Hermes) string {
+		if h != nil && h.Discord {
+			return "true"
+		}
+		return "false"
+	}
+	if disc(old.Hermes) != disc(next.Hermes) {
+		out = append(out, fmt.Sprintf("%-10s %s -> %s", "hermes.discord", disc(old.Hermes), disc(next.Hermes)))
 	}
 	return out
 }
