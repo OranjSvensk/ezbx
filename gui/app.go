@@ -4,7 +4,9 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"os/exec"
 	"sync"
 	"time"
 
@@ -16,12 +18,16 @@ import (
 type App struct {
 	ctx        context.Context
 	ezbxBin    string
+	bridges    *bridgeManager
 	mu         sync.Mutex
 	stopEvents context.CancelFunc
 }
 
 func NewApp() *App {
-	return &App{ezbxBin: findEzbxBinary()}
+	return &App{
+		ezbxBin: findEzbxBinary(),
+		bridges: newBridgeManager(sidecarConfigFile()),
+	}
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -30,6 +36,7 @@ func (a *App) startup(ctx context.Context) {
 
 func (a *App) shutdown(ctx context.Context) {
 	a.StopEventStream()
+	a.bridges.StopAll()
 }
 
 func (a *App) EzbxPath() string { return a.ezbxBin }
@@ -198,4 +205,72 @@ func (a *App) StopEventStream() {
 	if cancel != nil {
 		cancel()
 	}
+}
+
+// BuildBox streams `ezbx build` output to the frontend as "ezbx:build" events.
+func (a *App) BuildBox(boxName string) CLIResult {
+	args := []string{"build"}
+	if boxName != "" {
+		args = append(args, "--box", boxName)
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, 45*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, a.ezbxBin, args...)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return CLIResult{OK: false, Error: err.Error()}
+	}
+	cmd.Stderr = cmd.Stdout
+	if err := cmd.Start(); err != nil {
+		return CLIResult{OK: false, Error: err.Error()}
+	}
+	sc := bufio.NewScanner(stdout)
+	sc.Buffer(make([]byte, 4096), 256<<10)
+	for sc.Scan() {
+		wailsRuntime.EventsEmit(a.ctx, "ezbx:build", sc.Text())
+	}
+	if err := cmd.Wait(); err != nil {
+		return CLIResult{OK: false, Error: err.Error()}
+	}
+	return CLIResult{OK: true, Output: "Build complete."}
+}
+
+func (a *App) BridgeConfigGet(boxName string) BridgeConfig {
+	cfg, _ := a.bridges.GetConfig(boxName)
+	return cfg
+}
+
+func (a *App) BridgeConfigSet(boxName string, cfg BridgeConfig) CLIResult {
+	if err := a.bridges.SetConfig(boxName, cfg); err != nil {
+		return CLIResult{OK: false, Error: err.Error()}
+	}
+	return CLIResult{OK: true, Output: "Saved host bridge command."}
+}
+
+func (a *App) BridgeStatus(boxName, fallbackURL string) BridgeStatus {
+	return a.bridges.Status(boxName, fallbackURL)
+}
+
+func (a *App) BridgeStart(boxName string) CLIResult {
+	if err := a.bridges.Start(boxName); err != nil {
+		return CLIResult{OK: false, Error: err.Error()}
+	}
+	return CLIResult{OK: true, Output: "Started host bridge."}
+}
+
+func (a *App) BridgeStop(boxName string) CLIResult {
+	a.bridges.Stop(boxName)
+	return CLIResult{OK: true, Output: "Stopped host bridge."}
+}
+
+func (a *App) BridgeRestart(boxName string) CLIResult {
+	a.bridges.Stop(boxName)
+	if err := a.bridges.Start(boxName); err != nil {
+		return CLIResult{OK: false, Error: err.Error()}
+	}
+	return CLIResult{OK: true, Output: "Restarted host bridge."}
+}
+
+func (a *App) FixGitCRLF(repoDir string) CLIResult {
+	return fixGitCRLF(repoDir)
 }

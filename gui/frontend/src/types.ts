@@ -135,3 +135,28 @@ export interface PlanPreview {
   changes: string[];
   preview?: string;
 }
+
+export interface BridgeConfig {
+  command: string;
+  args?: string[];
+  workDir?: string;
+  portUrl?: string;
+}
+
+export interface BridgeStatus {
+  configured: boolean;
+  managed: boolean;
+  listening: boolean;
+  address?: string;
+  pid?: number;
+  lastError?: string;
+  log?: string;
+}
+
+export interface HarnessUpdateRow {
+  id: string;
+  pinned: string;
+  latest?: string;
+  status: string;
+  detail?: string;
+}
