@@ -128,6 +128,9 @@ func startBox(cfgFlag, name string, doctorToo bool, stdout, stderr io.Writer) (b
 		return plan, err
 	}
 	recordEvent(target{dirs: dirs, name: plan.Box}, "box.started", map[string]any{"networkMode": plan.Network}, 0, stderr)
+	if b.Hermes != nil && b.Hermes.AutoStart && plan.Network != gateway.ModeAirgap {
+		maybeAutoStartHermes(ctx, plan.Box, plan.Names.Box, stdout, stderr)
+	}
 	if !doctorToo {
 		return plan, nil
 	}
