@@ -174,6 +174,32 @@ rm -f "$HOME/.hermes/gateway.pid" "$HOME/.hermes/gateway.lock"
 	return err
 }
 
+func maybeAutoStartHermes(ctx context.Context, boxName, container string, stdout, stderr io.Writer) {
+	p, err := probeHermes(ctx, container)
+	if err != nil {
+		fmt.Fprintf(stderr, "warning: couldn't check Hermes auto-start for box %q: %v\n", boxName, err)
+		return
+	}
+	switch {
+	case p.ProcessRunning:
+		return
+	case !p.DiscordImport:
+		fmt.Fprintf(stderr, "warning: Hermes auto-start skipped in box %q: discord.py is not importable yet (install it, then run ezbx hermes start --box %s)\n", boxName, boxName)
+		return
+	case p.DiscordToken != "set":
+		fmt.Fprintf(stderr, "warning: Hermes auto-start skipped in box %q: DISCORD_BOT_TOKEN is %s in ~/.hermes/.env\n", boxName, p.DiscordToken)
+		return
+	case p.State == "stale":
+		fmt.Fprintf(stderr, "warning: Hermes auto-start skipped in box %q: stale gateway.pid/gateway.lock found (run ezbx hermes restart --clear-stale --box %s)\n", boxName, boxName)
+		return
+	}
+	if err := startHermesGateway(ctx, container, false); err != nil {
+		fmt.Fprintf(stderr, "warning: Hermes auto-start failed in box %q: %v\n", boxName, err)
+		return
+	}
+	fmt.Fprintf(stdout, "started Hermes gateway in box %q\n", boxName)
+}
+
 func startHermesGateway(ctx context.Context, container string, clearStale bool) error {
 	prefix := `mkdir -p "$HOME/.hermes" && `
 	if clearStale {

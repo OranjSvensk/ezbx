@@ -58,6 +58,8 @@ func runBoxUpdate(args []string, stdout, stderr io.Writer) int {
 	boardURL := fs.String("board-url", "", "fixed host MCP endpoint for this box")
 	boardKeyEnv := fs.String("board-key-env", "", "environment variable name holding the board token")
 	boardKeyFile := fs.String("board-key-file", "", "private host file holding the board token")
+	hermesAutoStart := fs.Bool("hermes-autostart", false, "start hermes gateway run automatically when the box starts")
+	noHermesAutoStart := fs.Bool("no-hermes-autostart", false, "turn off automatic Hermes gateway startup")
 
 	words, rest, err := parseInterleaved(fs, args)
 	if err != nil {
@@ -235,6 +237,14 @@ func runBoxUpdate(args []string, stdout, stderr io.Writer) int {
 			nb.KeyFile = resolved
 		}
 		a.Board = nb
+	}
+	if *hermesAutoStart && *noHermesAutoStart {
+		return fail(name, usageError("--hermes-autostart and --no-hermes-autostart cannot be used together"))
+	}
+	if *hermesAutoStart {
+		a.Hermes = &config.Hermes{AutoStart: true}
+	} else if *noHermesAutoStart {
+		a.Hermes = nil
 	}
 
 	changes := diffAnswers(old, a)
@@ -433,6 +443,15 @@ func diffAnswers(old, next setup.Answers) []string {
 	}
 	if boardText(old.Board) != boardText(next.Board) {
 		out = append(out, fmt.Sprintf("%-10s %s -> %s", "board", boardText(old.Board), boardText(next.Board)))
+	}
+	auto := func(h *config.Hermes) string {
+		if h != nil && h.AutoStart {
+			return "true"
+		}
+		return "false"
+	}
+	if auto(old.Hermes) != auto(next.Hermes) {
+		out = append(out, fmt.Sprintf("%-10s %s -> %s", "hermes.auto_start", auto(old.Hermes), auto(next.Hermes)))
 	}
 	return out
 }

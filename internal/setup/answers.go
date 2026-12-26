@@ -31,6 +31,7 @@ type Answers struct {
 	Harnesses        []string
 	Tools            []string // tool ids and "pack:" names; nil when not set
 	Board            *config.Board
+	Hermes           *config.Hermes
 	ReadOnly         []config.ReadOnly // read-only folders, as in ezbx.toml
 	Snapshots        config.Snapshots  // kept as it is; init doesn't ask about it
 	Engine           config.Engine     // api, url, key_env, host
@@ -70,6 +71,7 @@ func FromConfigBox(c *config.Config, name string) (a Answers, found bool) {
 	a.Workspace, a.Memory, a.CPUs, a.PIDs = b.Workspace, b.Memory, b.CPUs, b.PIDs
 	a.Network, a.Allow, a.Harnesses = b.Network, slices.Clone(b.Allow), slices.Clone(b.Harnesses)
 	a.Board = b.Board
+	a.Hermes = cloneHermes(b.Hermes)
 	a.Tools, a.ReadOnly, a.Snapshots = slices.Clone(b.Tools), cloneReadOnly(b.ReadOnly), cloneSnapshots(b.Snapshots)
 	if a.PIDs == config.DefaultPIDs {
 		a.PIDs = 0 // the default, so not written
@@ -81,12 +83,21 @@ func FromConfigBox(c *config.Config, name string) (a Answers, found bool) {
 func (a Answers) box() config.Box {
 	return config.Box{
 		Workspace: a.Workspace, Memory: a.Memory, CPUs: a.CPUs, PIDs: a.PIDs, Network: a.Network,
-		Allow: a.Allow, Harnesses: a.Harnesses, Tools: a.Tools, Board: a.Board, ReadOnly: a.ReadOnly, Snapshots: a.Snapshots,
+		Allow: a.Allow, Harnesses: a.Harnesses, Tools: a.Tools, Board: a.Board, Hermes: cloneHermes(a.Hermes), ReadOnly: a.ReadOnly, Snapshots: a.Snapshots,
 	}
+}
+
+func cloneHermes(h *config.Hermes) *config.Hermes {
+	if h == nil {
+		return nil
+	}
+	cp := *h
+	return &cp
 }
 
 func cloneBox(b config.Box) config.Box {
 	b.Allow, b.Harnesses, b.Tools = slices.Clone(b.Allow), slices.Clone(b.Harnesses), slices.Clone(b.Tools)
+	b.Hermes = cloneHermes(b.Hermes)
 	b.ReadOnly, b.Snapshots = cloneReadOnly(b.ReadOnly), cloneSnapshots(b.Snapshots)
 	return b
 }
@@ -213,6 +224,10 @@ func boxText(name string, x config.Box) string {
 		if x.Board.KeyFile != "" {
 			w("key_file = %s\n", quote(x.Board.KeyFile))
 		}
+	}
+	if x.Hermes != nil && x.Hermes.AutoStart {
+		w("\n[box.%s.hermes]\n", name)
+		w("auto_start = true\n")
 	}
 	b.WriteString(readOnlyText(name, x.ReadOnly))
 	if s := x.Snapshots; s.Skip != nil || s.MaxFile != "" || s.Keep > 0 {
