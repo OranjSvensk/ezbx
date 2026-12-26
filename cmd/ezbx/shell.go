@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"sort"
 	"time"
 
@@ -107,6 +108,11 @@ func shellArgs(t target, id string, extra []string, tty bool) ([]string, error) 
 		}
 		if !in {
 			return nil, fmt.Errorf("box %q doesn't have %s; add %q to harnesses in ezbx.toml, then ezbx down and ezbx up", t.name, m.Name, id)
+		}
+		if slices.Contains(b.Account, id) {
+			if m, err = m.WithAccount(); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if len(m.Launch.Command) == 0 {

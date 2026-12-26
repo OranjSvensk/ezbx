@@ -162,6 +162,8 @@ func (p Plan) GatewayArgs() []string {
 	a = append(a, p.GatewayImage.Tag, "gateway", "serve", "--listen", modelAddr)
 	if p.Upstream != "" {
 		a = append(a, "--upstream", p.Upstream, "--engine", p.EngineID)
+	} else if p.Network != "airgap" {
+		a = append(a, "--no-engine")
 	}
 	if p.UpstreamHost != "" {
 		a = append(a, "--upstream-host", p.UpstreamHost)

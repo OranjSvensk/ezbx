@@ -101,12 +101,16 @@ var placeholder = regexp.MustCompile(`\$\{([A-Za-z][A-Za-z0-9.]*)\}`)
 
 // Render fills in every config file of a manifest. It refuses unknown
 // placeholders and leaves nothing unfilled, so a broken template is an error
-// rather than a broken config inside the box.
+// rather than a broken config inside the box. An account's config uses none, so
+// it needs no models.
 func Render(m Manifest, v Values) ([]File, error) {
-	if len(v.Models) == 0 {
+	if len(v.Models) == 0 && !m.onAccount {
 		return nil, fmt.Errorf("the engine reports no models, so there is nothing to configure %s with yet", m.Name)
 	}
-	def := v.Models[0].ID
+	def := ""
+	if len(v.Models) != 0 {
+		def = v.Models[0].ID
+	}
 	if v.Default != "" {
 		found := false
 		for _, mod := range v.Models {

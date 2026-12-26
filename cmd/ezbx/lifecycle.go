@@ -15,11 +15,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/OranjSvensk/ezbx/internal/box"
 	"github.com/OranjSvensk/ezbx/internal/config"
+	"github.com/OranjSvensk/ezbx/internal/harness"
 	"github.com/OranjSvensk/ezbx/internal/paths"
 	"github.com/OranjSvensk/ezbx/internal/setup"
 )
@@ -46,6 +48,7 @@ type createOptions struct {
 	url, api, keyEnv                         string
 	boardURL, boardKeyEnv, boardKeyFile      string
 	allow, readonly, harnesses, tools        listFlag
+	account                                  listFlag
 	toolsSet                                 bool
 }
 
@@ -107,6 +110,15 @@ func createAnswers(f setup.Facts, c createOptions) (setup.Result, error) {
 		board.KeyFile = resolved
 	}
 	res.Answers.Board = board
+	for _, id := range c.account {
+		if m, ok := harness.Find(f.Harnesses, id); !ok || m.Account == nil || !slices.Contains(res.Answers.Harnesses, id) {
+			return setup.Result{}, usageError(fmt.Sprintf("--account %q: name a harness from --harness that can use an account", id))
+		}
+	}
+	if len(c.account) > 0 && res.Answers.Network == "off" {
+		return setup.Result{}, usageError("--account needs --network allow (or on), so the harness can reach its maker's service")
+	}
+	res.Answers.Account = []string(c.account)
 	return res, nil
 }
 
@@ -124,6 +136,7 @@ func runCreate(args []string, stdout, stderr io.Writer) int {
 	fs.Var(&c.allow, "allow", "a host for allow mode (repeatable, or comma-separated)")
 	fs.Var(&c.readonly, "readonly", "a folder the agent may read, at /readonly/<its name> (repeatable)")
 	fs.Var(&c.harnesses, "harness", "harnesses, such as pi,opencode (default: the profile's)")
+	fs.Var(&c.account, "account", "harnesses that use your account with their maker instead of the local model, such as claude")
 	fs.Func("tools", "tool packs and tools, such as pack:coding,ffmpeg, or none", func(s string) error {
 		c.toolsSet = true
 		if !strings.EqualFold(strings.TrimSpace(s), "none") {
@@ -150,7 +163,7 @@ func runCreate(args []string, stdout, stderr io.Writer) int {
 		return report(stderr, err)
 	}
 	if len(words) > 0 || len(rest) > 0 {
-		return fail(usageError("Usage: ezbx create --box NAME --workspace FOLDER [--network MODE] [--allow HOST]... [--readonly FOLDER]... [--harness LIST] [--tools LIST] [--profile NAME] [--memory 8g] [--board-url URL --board-key-env NAME] [--json]"))
+		return fail(usageError("Usage: ezbx create --box NAME --workspace FOLDER [--network MODE] [--allow HOST]... [--readonly FOLDER]... [--harness LIST] [--account LIST] [--tools LIST] [--profile NAME] [--memory 8g] [--board-url URL --board-key-env NAME] [--json]"))
 	}
 	dirs, err := paths.Default()
 	if err != nil {
@@ -192,6 +205,9 @@ func runCreate(args []string, stdout, stderr io.Writer) int {
 		data := map[string]any{
 			"configFile": cfgFile, "workspace": a.Workspace, "network": a.Network, "allow": nonNil(a.Allow),
 			"harnesses": a.Harnesses, "tools": nonNil(a.Tools), "readonly": readOnlyPaths(a.ReadOnly),
+		}
+		if len(a.Account) > 0 {
+			data["account"] = a.Account
 		}
 		if a.Board != nil {
 			data["boardRoute"] = configuredBoardState(a.Board)

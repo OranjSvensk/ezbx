@@ -19,7 +19,6 @@ import (
 	"github.com/OranjSvensk/ezbx/internal/config"
 	"github.com/OranjSvensk/ezbx/internal/detect"
 	"github.com/OranjSvensk/ezbx/internal/doctor"
-	"github.com/OranjSvensk/ezbx/internal/gateway"
 	"github.com/OranjSvensk/ezbx/internal/harness"
 )
 
@@ -48,7 +47,7 @@ func runDoctorChecks(args []string, stdout, stderr io.Writer, skipEngine bool) i
 		return report(stderr, err)
 	}
 
-	if b := t.box(); b != nil && b.Network == gateway.ModeAirgap {
+	if b := t.box(); b != nil && !b.NeedsEngine() {
 		skipEngine = true
 	}
 	cfg := doctor.HostConfig{

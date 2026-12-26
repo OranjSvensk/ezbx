@@ -66,6 +66,15 @@
 
   "secrets": [],
 
+  "account": {
+    "env": {
+      "CLAUDE_CONFIG_DIR": "/home/agent/.claude-account",
+      "DISABLE_AUTOUPDATER": "1",
+      "DISABLE_TELEMETRY": "1"
+    },
+    "domains": ["api.anthropic.com", "claude.ai", "platform.claude.com"]
+  },
+
   "verified": {
     "version": "2.1.330",
     "status": "verified",

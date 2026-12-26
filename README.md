@@ -56,6 +56,7 @@ See the [setup guide](docs/getting-started.md), [example configuration](ezbx.tom
 | Images | `ezbx build` builds from pinned versions in `ezbx.lock`, with the tool packs you chose ([docs/build.md](docs/build.md)) |
 | The box | `ezbx up` / `down`, `ezbx shell [harness]`, `ezbx harness add\|remove\|list` |
 | Model servers | Any server with an OpenAI- or Anthropic-compatible API, or LM Studio's own (`openai`, `anthropic`, `lmstudio`; [docs/engine-adapters.md](docs/engine-adapters.md)); `ezbx engine detect` / `use`. All seven harnesses [select the `default` alias](docs/getting-started.md#choosing-the-default-model) when a default model is configured. |
+| Your own account | `account = ["claude"]` lets Claude Code or Codex use your own account in a box, with no model server needed ([how to](docs/getting-started.md#using-your-own-account)) |
 | Network | `ezbx net airgap\|off\|allow\|on` switches modes. Use `ezbx net allow HOST` to approve a host. |
 | Read-only folders | Host folders the agent may read at `/readonly/<name>`, with secret files masked ([docs/readonly.md](docs/readonly.md)) |
 | Undo | `ezbx snapshot` / `review` / `rewind`; `ezbx shell` takes a snapshot first ([docs/snapshots.md](docs/snapshots.md)) |

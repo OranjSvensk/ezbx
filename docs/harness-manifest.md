@@ -26,6 +26,7 @@ A harness is an agent tool that runs inside the box. Each lives in `harnesses/<i
 | `autonomy` | yes | The flag that skips approval prompts, or `null` with a note. Only ever used inside the box. |
 | `network` | yes | Domains the harness needs in `allow` mode. `optional` groups are off unless chosen. |
 | `secrets` | yes | Names of secrets it can use. Values are never stored here. Usually empty, because the gateway injects keys. |
+| `account` | no | How the harness runs with your account at its maker instead of the local model: `env`, used in place of the manifest's own `env`, and `domains`, the hosts it signs in to and uses. The same rules as `env` apply. The manifest's own `config` files aren't written in this mode. `account` can have its own `config` list in the same form, without placeholders. Leave it out for a harness that hasn't been tested this way. |
 | `verified` | yes | What has actually been tested (see below). |
 
 ### `install`

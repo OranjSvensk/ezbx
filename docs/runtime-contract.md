@@ -39,14 +39,15 @@ Every command takes `--box NAME`. With one box in `ezbx.toml` it may be left out
 
 ### Command details
 
-- **`ezbx create --box NAME --workspace FOLDER [--network MODE] [--allow HOST]... [--readonly FOLDER]... [--harness LIST] [--tools LIST] [--profile NAME] [--memory 8g] [--board-url URL --board-key-env NAME] [--json]`**
+- **`ezbx create --box NAME --workspace FOLDER [--network MODE] [--allow HOST]... [--readonly FOLDER]... [--harness LIST] [--account LIST] [--tools LIST] [--profile NAME] [--memory 8g] [--board-url URL --board-key-env NAME] [--json]`**
   - Writes a `[box.NAME]` section (the file's old content is kept as `ezbx.toml.previous`) and makes the workspace folder. Defaults come from the `offline` starter profile unless `--profile` names another.
   - Refuses a box name that exists already (`box_exists`), a workspace that is, holds or sits inside another box's workspace, and the folders `ezbx init` refuses (drive roots, the home folder, system folders, `ezbx`'s own folders). Read-only folders get the default secret masks.
   - `[engine]` (the model server) is shared by every box. `--url`, `--api` and `--key-env` are taken only when `ezbx.toml` doesn't exist yet; otherwise change the server with `ezbx init` or `ezbx engine use`.
-  - `data` includes `configFile`, `workspace`, `network`, `allow`, `harnesses`, `tools`, and `readonly`. When configured, it also includes `boardRoute`.
+  - `--account` lists harnesses that use your account with their maker instead of the local model (feature `account-login`). It needs `--network allow` or `on`. See [getting-started.md](getting-started.md#using-your-own-account).
+  - `data` includes `configFile`, `workspace`, `network`, `allow`, `harnesses`, `tools`, and `readonly`. When configured, it also includes `boardRoute` and `account`.
 - **`ezbx start --box NAME [--doctor] [--json]`**
   - Refuses images that aren't built from the current inputs (`image_mismatch`) and a box that is already up (`box_already_running`). Waits until the gateway's health check passes. `data` is the box's state, as `status` reports it.
-  - A box configured with `network = "airgap"` can start with no `[engine].url`. Both `start` and `up` skip model-server discovery and harness model configuration for this startup, including when they run the doctor. Boxes configured for `off`, `allow` or `on` still require a reachable model server at startup.
+  - A box configured with `network = "airgap"` can start with no `[engine].url`. Both `start` and `up` skip model-server discovery and harness model configuration for this startup, including when they run the doctor. So can a box in `allow` or `on` whose harnesses are all listed under `account`. Any other box still requires a reachable model server at startup.
 - **`ezbx exec --box NAME [--cwd DIR] [--timeout 10m] [--env NAME=VALUE]... [--snapshot] [--json] -- COMMAND [ARGS...]`**
   - Runs as the unprivileged `agent` user (uid 1000) in `/workspace` (or `--cwd`, a clean full path inside the box). Standard input is passed through. Some harness commands, such as `pi -p`, read standard input until it ends before they answer, so a caller with no input to give should close it (`</dev/null`), or the command waits until `--timeout`.
   - `--timeout` ends the command inside the box (coreutils `timeout`, killed 5 seconds later if it hasn't ended), so nothing keeps running there after `ezbx` gives up.
@@ -199,7 +200,7 @@ ezbx version --json
   "ok": true,
   "version": "0.8.0",
   "contractVersion": 1,
-  "features": ["board-key-file", "board-route", "error-codes-v2", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"],
+  "features": ["account-login", "board-key-file", "board-route", "error-codes-v2", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"],
   "platform": "windows/amd64"
 }
 ```
