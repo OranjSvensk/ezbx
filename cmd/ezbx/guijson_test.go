@@ -87,6 +87,7 @@ func TestCatalogJSONCommands(t *testing.T) {
 		t.Fatalf("tools json: %v %s", err, out.String())
 	}
 
+	createHome(t)
 	out.Reset()
 	errOut.Reset()
 	if code := run([]string{"net", "--json", "off"}, &out, &errOut); code != 2 || !strings.Contains(out.String(), `"code":"invalid_args"`) {

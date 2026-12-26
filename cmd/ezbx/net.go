@@ -48,6 +48,9 @@ func runNet(args []string, stdout, stderr io.Writer) int {
 		}
 		return report(stderr, err)
 	}
+	if *asJSON && len(words) > 0 {
+		return fail(*boxFlag, usageError("--json is only supported when showing network status"))
+	}
 	t, err := resolveBox(*cfgFlag, *boxFlag)
 	if err != nil {
 		return fail(*boxFlag, err)
