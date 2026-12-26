@@ -20,6 +20,7 @@ The short version: ezbx assumes the agent may misbehave, through a bad model, a 
 | The engine's key | `engine-key` in the box's state folder while the box is up; mounted read-only into the gateway only. |
 | The admin token | `admin-token` in the state folder; mounted read-only into the gateway only. |
 | The optional board token | `board-key` in the box’s state folder while the box is up. Mounted read-only into the gateway only. |
+| A sign-in made inside the box (`account`) | The agent's home volume. **Not hidden from the agent**; see the residual risks. |
 | Your network: LAN, host services, cloud metadata | Direct access is blocked. The internet proxy refuses local addresses. Explicitly configured host routes go through dedicated gateway listeners. |
 | Your undo history | Snapshots in the state folder, never mounted into the box. |
 | Your PC's resources | Memory, CPU and process limits on the box. |
@@ -82,6 +83,7 @@ These are real and not solved by ezbx. Most have a habit that helps.
 |---|---|---|
 | **The workspace runs on your PC later.** The agent can leave git hooks, editor tasks (`.vscode/tasks.json`), `package.json` scripts, build files or plain malicious code in the workspace, which run with your full rights when you open or build the project outside the box. | The workspace is meant to be written. | `ezbx review --diff` before you use the agent's work outside the box; build and test inside the box; look at `.git/hooks` and tool configs. |
 | **The agent reads everything you give it** (the workspace, its home, read-only folders) and, with `allow` or `on`, can send it to any allowed host. `allow` filters by host name only, and common hosts such as code hosts and package registries accept uploads. | HTTPS isn't decrypted; filtering is by domain. | Keep secrets out of the workspace; use `off` when you can; approve hosts narrowly. |
+| **An account sign-in is readable by the agent.** With `account`, a harness signs in inside the box and keeps its login in the agent's home. A misled agent could use it, or send it to any host the box may reach. | The harness refreshes its own login, so the gateway can't hold it the way it holds an engine key. | Keep the box on `allow` with few extra hosts; use a box of its own for each account; sign out from the maker's site if something looks wrong. |
 | **Read-only masks are by name.** A secret in an ordinary file is readable; one created during a session is readable until the next `ezbx shell`. | Mounts are fixed while the box runs. | Keep secrets out of shared folders; heed the content warnings. |
 | **A container escape** through a Linux kernel, runc or Docker Desktop bug. | Containers share the VM's kernel. | Keep Docker Desktop updated; run `ezbx doctor` after upgrades. |
 | **A harness or its dependencies are malicious.** Pinning stops a silent change, not a bad version that was pinned. | ezbx trusts the versions in `ezbx.lock`. | The box contains it like a misled agent; review lockfile changes. |

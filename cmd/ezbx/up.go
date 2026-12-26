@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -94,7 +95,7 @@ func startBox(cfgFlag, name string, doctorToo bool, stdout, stderr io.Writer) (b
 	if err != nil {
 		return box.Plan{}, err
 	}
-	if b.Network != gateway.ModeAirgap {
+	if b.NeedsEngine() {
 		if err := checkGatewayAddress(user, cfg.Engine.URL); err != nil {
 			return box.Plan{}, err
 		}
@@ -135,7 +136,7 @@ func startBox(cfgFlag, name string, doctorToo bool, stdout, stderr io.Writer) (b
 		return plan, nil
 	}
 	fmt.Fprintln(stdout)
-	if code := runDoctorChecks([]string{"--config", cfgFile, "--box", plan.Box}, stdout, stderr, plan.Network == gateway.ModeAirgap); code != 0 {
+	if code := runDoctorChecks([]string{"--config", cfgFile, "--box", plan.Box}, stdout, stderr, !b.NeedsEngine()); code != 0 {
 		return plan, errDoctorFound
 	}
 	return plan, nil
@@ -227,6 +228,10 @@ func makePlan(ctx context.Context, cfg *config.Config, name string, dirs paths.D
 		fmt.Fprintln(stdout, "network: airgap (model server skipped)")
 		return plan, nil
 	}
+	if !b.NeedsEngine() {
+		fmt.Fprintf(stdout, "account: %s (model server skipped)\n", strings.Join(b.Account, ", "))
+		return plan, nil
+	}
 	eng, err := chooseEngine(ctx, cfg)
 	if err != nil {
 		return box.Plan{}, err
@@ -284,6 +289,11 @@ func boxHarnesses(b *config.Box) ([]harness.Manifest, error) {
 		}
 		if m.Verified.Status != "verified" {
 			return nil, fmt.Errorf("harness %s is not verified yet, so it isn't in the box image", m.Name)
+		}
+		if slices.Contains(b.Account, id) {
+			if m, err = m.WithAccount(); err != nil {
+				return nil, err
+			}
 		}
 		chosen = append(chosen, m)
 	}

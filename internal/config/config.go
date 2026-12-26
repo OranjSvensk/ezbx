@@ -43,7 +43,8 @@ type Box struct {
 	Network   string     `toml:"network"`   // airgap | off | allow | on
 	Allow     []string   `toml:"allow"`     // extra hosts for allow mode
 	Harnesses []string   `toml:"harnesses"`
-	Tools     []string   `toml:"tools"` // tool ids and "pack:" names; nil when the key is left out
+	Account   []string   `toml:"account"` // the harnesses that use your account with their maker, not the local model
+	Tools     []string   `toml:"tools"`   // tool ids and "pack:" names; nil when the key is left out
 	Board     *Board     `toml:"board"`
 	Hermes    *Hermes    `toml:"hermes"`
 	ReadOnly  []ReadOnly `toml:"readonly"`
@@ -326,6 +327,14 @@ func (b *Box) check(name string) error {
 	if len(b.Harnesses) == 0 {
 		return errors.New(p + `harnesses is empty: add at least one, such as ["pi"]`)
 	}
+	for _, id := range b.Account {
+		if !slices.Contains(b.Harnesses, id) {
+			return fmt.Errorf("%saccount %q isn't in harnesses", p, id)
+		}
+	}
+	if len(b.Account) > 0 && b.Network == "off" {
+		return errors.New(p + `account needs network = "allow" (or "on"): with "off" the harness can't reach its maker's service`)
+	}
 	// Only the form is checked here; the catalogue decides whether a tool or
 	// pack exists, when the image is planned.
 	for _, t := range b.Tools {
@@ -375,6 +384,12 @@ func (b *Box) check(name string) error {
 		}
 	}
 	return nil
+}
+
+// NeedsEngine reports whether the box uses the model server on this computer.
+// An airgap box uses no model, and a harness with an account uses its maker's.
+func (b *Box) NeedsEngine() bool {
+	return b.Network != "airgap" && slices.ContainsFunc(b.Harnesses, func(id string) bool { return !slices.Contains(b.Account, id) })
 }
 
 // checkWorkspaces refuses two boxes whose workspaces are the same folder or

@@ -61,6 +61,7 @@ func runGateway(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	listen := fs.String("listen", defaultModelAddr, "address for the model route")
 	upstream := fs.String("upstream", "", "engine address; empty means use the one engine that is detected")
+	noEngine := fs.Bool("no-engine", false, "start with no engine, for a box whose harnesses don't use one")
 	engine := fs.String("engine", "", "engine id shown in replies (set automatically when detected)")
 	defaultModel := fs.String("default-model", "", `the model requests for the model "default" get (none: "default" goes to the engine as it is)`)
 	upstreamHost := fs.String("upstream-host", "", "Host header sent to the engine; empty means localhost:PORT for Docker Desktop's host alias, else the upstream address")
@@ -123,7 +124,11 @@ func runGateway(args []string, stdout, stderr io.Writer) int {
 	}
 
 	airgap := *network == gateway.ModeAirgap
-	if *upstream == "" && !airgap {
+	if *noEngine && *upstream != "" {
+		fmt.Fprintln(stderr, "Use --upstream or --no-engine, not both.")
+		return 2
+	}
+	if *upstream == "" && !airgap && !*noEngine {
 		eng, err := onlyEngine()
 		if err != nil {
 			fmt.Fprintln(stderr, err)
@@ -158,7 +163,9 @@ func runGateway(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 	}
-	gw, err := gateway.New(gateway.Config{Upstream: *upstream, EngineID: *engine, Key: key, Log: logOut, Event: record, UpstreamHost: *upstreamHost, DefaultModel: *defaultModel, Airgap: airgap, MaxModelRequests: *maxModel})
+	// Without an engine the model route starts closed. The proxy then opens it
+	// for the network mode, and requests are told no engine is set.
+	gw, err := gateway.New(gateway.Config{Upstream: *upstream, EngineID: *engine, Key: key, Log: logOut, Event: record, UpstreamHost: *upstreamHost, DefaultModel: *defaultModel, Airgap: airgap || *noEngine, MaxModelRequests: *maxModel})
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2

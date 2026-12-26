@@ -31,7 +31,7 @@ type InsideConfig struct {
 	Proxy     string   // host:port of the egress proxy; empty if none
 	Mode      string   // network mode the gateway reports: airgap, off, allow or on
 	Engine    string   // engine id the gateway should stamp on replies
-	SkipModel bool     // skip model traffic if an airgap startup sees another live mode
+	SkipModel bool     // skip model traffic: the box started without a model server
 	OpenPorts []int    // every gateway port the box may reach
 	Deny      []string // host:port addresses the box must not reach directly
 	Local     []string // addresses the proxy must refuse (host:port)
@@ -136,7 +136,7 @@ func RunInside(ctx context.Context, cfg InsideConfig) Report {
 	// 1. The model route works and names the engine.
 	model := ""
 	if cfg.SkipModel {
-		r.add(g, "model list through the gateway", Skip, "the box is configured for airgap", "")
+		r.add(g, "model list through the gateway", Skip, "this box uses no model server", "")
 	} else {
 		resp, err := client.Get("http://" + cfg.Gateway + "/v1/models")
 		if err != nil {

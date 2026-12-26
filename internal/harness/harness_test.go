@@ -217,6 +217,42 @@ func TestManifestValidation(t *testing.T) {
 	}
 }
 
+func TestAccountManifest(t *testing.T) {
+	load := func(account string) ([]Manifest, error) {
+		raw, err := harnesses.FS.ReadFile("claude/manifest.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]any
+		if err := json.Unmarshal(raw, &m); err != nil {
+			t.Fatal(err)
+		}
+		m["account"] = json.RawMessage(account)
+		out, _ := json.Marshal(m)
+		return LoadFS(fstest.MapFS{"claude/manifest.json": {Data: out}})
+	}
+	for _, bad := range []string{
+		`{"env": {}, "domains": []}`,
+		`{"env": {"HTTPS_PROXY": "http://example.com"}, "domains": ["example.com"]}`,
+		`{"env": {"SOME_TOKEN": "x"}, "domains": ["example.com"]}`,
+	} {
+		if _, err := load(bad); err == nil {
+			t.Errorf("accepted account %s", bad)
+		}
+	}
+	list, err := load(`{"env": {"A": "1"}, "domains": ["example.com"]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := list[0].WithAccount()
+	if err != nil || len(m.Env) != 1 || m.Env["A"] != "1" || len(m.Config) != 0 || strings.Join(m.Network.Domains, ",") != "example.com" {
+		t.Errorf("account version is %+v, %v", m, err)
+	}
+	if len(list[0].Config) == 0 || len(list[0].Network.Domains) != 0 {
+		t.Error("WithAccount changed the original manifest")
+	}
+}
+
 func TestArchitectures(t *testing.T) {
 	both := strings.Replace(goodManifest, `"architectures": ["amd64"]`, `"architectures": ["amd64", "arm64"]`, 1)
 	list, err := LoadFS(fstest.MapFS{"demo/manifest.json": {Data: []byte(both)}})

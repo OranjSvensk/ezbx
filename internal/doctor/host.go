@@ -28,7 +28,7 @@ type Docker func(ctx context.Context, args ...string) ([]byte, error)
 type HostConfig struct {
 	Box         string // box name; containers are ezbx-<box>-gateway and so on
 	Docker      Docker
-	SkipEngine  bool // the box is configured to start in airgap
+	SkipEngine  bool // the box starts without a model server
 	LinuxHost   bool // give host-side permissions guidance on Linux
 	BoardURL    string
 	Dial        func(ctx context.Context, addr string) error            // optional host TCP probe override for tests
@@ -161,7 +161,7 @@ func Run(ctx context.Context, cfg HostConfig) Report {
 	var engines []detect.Engine
 	var refused []detect.Refusal // addresses that asked for a key
 	if cfg.SkipEngine {
-		r.add(ge, "an engine is running", Skip, "the box is configured for airgap", "")
+		r.add(ge, "an engine is running", Skip, "this box uses no model server", "")
 	} else if cfg.Detect != nil {
 		// Also look where the gateway was started to forward, so an engine on
 		// an unusual port is found too.
@@ -332,7 +332,7 @@ func Run(ctx context.Context, cfg HostConfig) Report {
 		r.add(gg, "admin API", Pass, fmt.Sprintf("engine %s, network %s", status.Engine, joinOr([]string{mode}, "(no proxy)")), "")
 
 		if cfg.SkipEngine {
-			r.add(gg, "engine ready", Skip, "the box is configured for airgap", "")
+			r.add(gg, "engine ready", Skip, "this box uses no model server", "")
 		} else {
 			ready := struct {
 				Ready  bool   `json:"ready"`

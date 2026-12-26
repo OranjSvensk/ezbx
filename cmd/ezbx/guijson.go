@@ -80,6 +80,7 @@ type boxSummary struct {
 	Network         string            `json:"network"`
 	Allow           []string          `json:"allow"`
 	Harnesses       []string          `json:"harnesses"`
+	Account         []string          `json:"account,omitempty"`
 	Tools           []string          `json:"tools"`
 	ToolsSet        bool              `json:"toolsSet"`
 	ReadOnly        []readOnlySummary `json:"readonly"`
@@ -169,6 +170,7 @@ func summarizeConfig(cfg *config.Config, cfgFile string, dirs paths.Dirs, home s
 			Network:   b.Network,
 			Allow:     nonNil(b.Allow),
 			Harnesses: nonNil(b.Harnesses),
+			Account:   b.Account,
 			Tools:     nonNil(b.Tools),
 			ToolsSet:  b.Tools != nil,
 			ReadOnly:  ro,

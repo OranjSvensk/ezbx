@@ -29,6 +29,7 @@ type Answers struct {
 	Network          string
 	Allow            []string
 	Harnesses        []string
+	Account          []string // harnesses that use an account; init doesn't ask about it
 	Tools            []string // tool ids and "pack:" names; nil when not set
 	Board            *config.Board
 	Hermes           *config.Hermes
@@ -70,6 +71,7 @@ func FromConfigBox(c *config.Config, name string) (a Answers, found bool) {
 	}
 	a.Workspace, a.Memory, a.CPUs, a.PIDs = b.Workspace, b.Memory, b.CPUs, b.PIDs
 	a.Network, a.Allow, a.Harnesses = b.Network, slices.Clone(b.Allow), slices.Clone(b.Harnesses)
+	a.Account = slices.Clone(b.Account)
 	a.Board = b.Board
 	a.Hermes = cloneHermes(b.Hermes)
 	a.Tools, a.ReadOnly, a.Snapshots = slices.Clone(b.Tools), cloneReadOnly(b.ReadOnly), cloneSnapshots(b.Snapshots)
@@ -81,9 +83,11 @@ func FromConfigBox(c *config.Config, name string) (a Answers, found bool) {
 
 // box is the answers' own box, in the config's form.
 func (a Answers) box() config.Box {
+	// A harness that was taken out takes its account setting with it.
+	account := slices.DeleteFunc(slices.Clone(a.Account), func(id string) bool { return !slices.Contains(a.Harnesses, id) })
 	return config.Box{
 		Workspace: a.Workspace, Memory: a.Memory, CPUs: a.CPUs, PIDs: a.PIDs, Network: a.Network,
-		Allow: a.Allow, Harnesses: a.Harnesses, Tools: a.Tools, Board: a.Board, Hermes: cloneHermes(a.Hermes), ReadOnly: a.ReadOnly, Snapshots: a.Snapshots,
+		Allow: a.Allow, Harnesses: a.Harnesses, Account: account, Tools: a.Tools, Board: a.Board, Hermes: cloneHermes(a.Hermes), ReadOnly: a.ReadOnly, Snapshots: a.Snapshots,
 	}
 }
 
@@ -97,6 +101,7 @@ func cloneHermes(h *config.Hermes) *config.Hermes {
 
 func cloneBox(b config.Box) config.Box {
 	b.Allow, b.Harnesses, b.Tools = slices.Clone(b.Allow), slices.Clone(b.Harnesses), slices.Clone(b.Tools)
+	b.Account = slices.Clone(b.Account)
 	b.Hermes = cloneHermes(b.Hermes)
 	b.ReadOnly, b.Snapshots = cloneReadOnly(b.ReadOnly), cloneSnapshots(b.Snapshots)
 	return b
@@ -212,6 +217,9 @@ func boxText(name string, x config.Box) string {
 		w("allow     = %s   # hosts for allow mode, besides the harnesses' own\n", list(x.Allow))
 	}
 	w("harnesses = %s\n", list(x.Harnesses))
+	if len(x.Account) > 0 {
+		w("account   = %s   # these use your account with their maker, not the local model\n", list(x.Account))
+	}
 	if x.Tools != nil {
 		w("tools     = %s   # tool packs (pack:NAME) and single tools; after a change, ezbx build\n", list(x.Tools))
 	}

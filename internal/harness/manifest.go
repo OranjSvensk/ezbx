@@ -36,6 +36,7 @@ type Manifest struct {
 	Autonomy      Autonomy          `json:"autonomy"`
 	Network       Network           `json:"network"`
 	Secrets       []string          `json:"secrets"`
+	Account       *Account          `json:"account,omitempty"` // nil: it can't use an account yet
 	Verified      Verified          `json:"verified"`
 }
 
@@ -77,6 +78,14 @@ type Autonomy struct {
 type Network struct {
 	Domains  []string            `json:"domains"`
 	Optional map[string][]string `json:"optional"`
+}
+
+// Account is how the harness runs when it is signed in to its maker's own
+// service instead of using the local model. The sign-in happens inside the
+// box and stays in the agent's home.
+type Account struct {
+	Env     map[string]string `json:"env"`     // used instead of the manifest's env
+	Domains []string          `json:"domains"` // hosts it needs, added in allow mode
 }
 
 // Verified records what has actually been tested.
@@ -157,6 +166,17 @@ func Unsupported(list []Manifest, arch string) []string {
 	return out
 }
 
+// WithAccount returns the harness set up for its maker's own service: the
+// account's environment and domains, and none of the local model's config.
+func (m Manifest) WithAccount() (Manifest, error) {
+	if m.Account == nil {
+		return m, fmt.Errorf("%s can't be used with an account yet; take %q out of account in ezbx.toml", m.Name, m.ID)
+	}
+	m.Env, m.Config = m.Account.Env, nil
+	m.Network.Domains = append(append([]string(nil), m.Network.Domains...), m.Account.Domains...)
+	return m, nil
+}
+
 // Find returns the manifest with the given id.
 func Find(list []Manifest, id string) (Manifest, bool) {
 	for _, m := range list {
@@ -221,19 +241,15 @@ func (m Manifest) validate(folder string) error {
 		}
 	}
 
-	// No secrets in a manifest: the gateway injects keys.
-	for k, v := range m.Env {
-		if !envName.MatchString(k) {
-			return fmt.Errorf("env name %q is not a valid variable name", k)
+	if err := checkEnv(m.Env); err != nil {
+		return err
+	}
+	if m.Account != nil {
+		if err := checkEnv(m.Account.Env); err != nil {
+			return fmt.Errorf("account: %w", err)
 		}
-		if reservedEnv[k] {
-			return fmt.Errorf("env %q is set by ezbx itself (the box's proxy and user settings); a harness can't change it", k)
-		}
-		if secretWords.MatchString(k) {
-			return fmt.Errorf("env %q looks like a secret; secrets never go in a manifest", k)
-		}
-		if strings.Contains(v, "${") {
-			return fmt.Errorf("env %q: placeholders are only allowed in config files", k)
+		if len(m.Account.Domains) == 0 {
+			return fmt.Errorf("account.domains is required: the hosts the harness signs in to and uses")
 		}
 	}
 
@@ -256,6 +272,26 @@ func (m Manifest) validate(folder string) error {
 		}
 		if len(c.Content) == 0 || !json.Valid(c.Content) {
 			return fmt.Errorf("config %q: content must be JSON", c.Path)
+		}
+	}
+	return nil
+}
+
+// checkEnv refuses secrets, which never go in a manifest because the gateway
+// injects keys, and the variables ezbx sets itself.
+func checkEnv(env map[string]string) error {
+	for k, v := range env {
+		if !envName.MatchString(k) {
+			return fmt.Errorf("env name %q is not a valid variable name", k)
+		}
+		if reservedEnv[k] {
+			return fmt.Errorf("env %q is set by ezbx itself (the box's proxy and user settings); a harness can't change it", k)
+		}
+		if secretWords.MatchString(k) {
+			return fmt.Errorf("env %q looks like a secret; secrets never go in a manifest", k)
+		}
+		if strings.Contains(v, "${") {
+			return fmt.Errorf("env %q: placeholders are only allowed in config files", k)
 		}
 	}
 	return nil

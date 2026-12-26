@@ -23,6 +23,9 @@ workspace = '~/ezbx/workspace'    # the ONLY folder the agent can write to
 network   = "off"                 # airgap | off | allow | on (airgap: not even the model)
 # allow   = ["registry.npmjs.org"] # hosts allowed in "allow" mode, besides the harnesses' own
 harnesses = ["pi"]                # more are added once their install is verified
+# account = ["claude"]             # harnesses that use your account with their maker, not the
+                                  # local model; needs network "allow" or "on", and you sign in
+                                  # inside the box
 tools     = ["pack:coding"]       # built into the box: packs (pack:coding, pack:web,
                                   # pack:media) and single tools, such as "ffmpeg".
                                   # After a change: ezbx build, ezbx down, ezbx up
