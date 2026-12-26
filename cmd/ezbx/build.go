@@ -52,8 +52,10 @@ func imageSpecsOpts(chosen, harnessIDs []string, opts images.BoxOptions) (gw, bx
 	}
 	var hs []harness.Manifest
 	if harnessIDs == nil {
+		// A harness that always needs an account is left out: with no config
+		// there is none for it to use.
 		for _, m := range all {
-			if m.Verified.Status == "verified" {
+			if m.Verified.Status == "verified" && (m.Account == nil || !m.Account.Required) {
 				hs = append(hs, m)
 			}
 		}
@@ -114,7 +116,7 @@ func runBuild(args []string, stdout, stderr io.Writer) int {
 	case *boxFlag != "":
 		return report(stderr, err)
 	case *cfgFlag == "" && os.Getenv("EZBX_CONFIG") == "" && errors.Is(statErr(cfgFile), os.ErrNotExist):
-		fmt.Fprintln(stdout, "No config yet, so the box image gets every verified harness and only their own tools. Run ezbx init to choose.")
+		fmt.Fprintln(stdout, "No config yet, so the box image gets every verified harness that works with a local model, and only their own tools. Run ezbx init to choose.")
 	default:
 		return report(stderr, err)
 	}

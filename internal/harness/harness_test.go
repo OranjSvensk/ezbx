@@ -23,7 +23,7 @@ func TestEmbeddedManifestsLoad(t *testing.T) {
 	for _, m := range list {
 		ids = append(ids, m.ID)
 	}
-	if got := strings.Join(ids, ","); got != "claude,codex,hermes,omp,openclaw,opencode,pi" {
+	if got := strings.Join(ids, ","); got != "agy,claude,codex,hermes,omp,openclaw,opencode,pi" {
 		t.Fatalf("got manifests %s", got)
 	}
 }
@@ -40,6 +40,9 @@ func TestRenderAllEmbeddedHarnesses(t *testing.T) {
 		Default:        "small-model",
 	}
 	for _, m := range list {
+		if m.Account != nil && m.Account.Required {
+			continue // no local model to configure
+		}
 		files, err := Render(m, vals)
 		if err != nil {
 			t.Fatalf("%s: %v", m.ID, err)

@@ -219,8 +219,10 @@ account   = ["claude"]
 ```sh
 ezbx shell claude --box claude -- auth login
 ezbx shell codex --box codex -- login --device-auth    # for a Codex box
+ezbx shell agy --box agy -- login --no-browser         # for an Antigravity box
 ```
 
+- The Antigravity CLI (`agy`) can't use a local model, so it always needs `account`. It runs on `amd64` only for now.
 - ezbx adds the hosts each one needs to the box's allowlist. `off` is refused, because the harness couldn't reach its service.
 - If every harness in the box uses an account, no model server is needed to start it.
 - The sign-in is separate from the one on your computer. It is kept in the agent's home, so it lasts through `ezbx down` and `up`. `ezbx reset` and `ezbx destroy` remove it.

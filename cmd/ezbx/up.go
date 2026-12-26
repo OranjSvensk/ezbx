@@ -295,6 +295,8 @@ func boxHarnesses(b *config.Box) ([]harness.Manifest, error) {
 			if m, err = m.WithAccount(); err != nil {
 				return nil, err
 			}
+		} else if m.Account != nil && m.Account.Required {
+			return nil, fmt.Errorf("%s can't use a local model. Add %q to account in ezbx.toml, with network = \"allow\"", m.Name, id)
 		}
 		chosen = append(chosen, m)
 	}

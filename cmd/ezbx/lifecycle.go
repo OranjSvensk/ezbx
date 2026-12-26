@@ -115,6 +115,11 @@ func createAnswers(f setup.Facts, c createOptions) (setup.Result, error) {
 			return setup.Result{}, usageError(fmt.Sprintf("--account %q: name a harness from --harness that can use an account", id))
 		}
 	}
+	for _, id := range res.Answers.Harnesses {
+		if m, ok := harness.Find(f.Harnesses, id); ok && m.Account != nil && m.Account.Required && !slices.Contains(c.account, id) {
+			return setup.Result{}, usageError(fmt.Sprintf("%s can't use a local model: add --account %s", m.Name, id))
+		}
+	}
 	if len(c.account) > 0 && res.Answers.Network == "off" {
 		return setup.Result{}, usageError("--account needs --network allow (or on), so the harness can reach its maker's service")
 	}
