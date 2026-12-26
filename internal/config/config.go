@@ -45,8 +45,14 @@ type Box struct {
 	Harnesses []string   `toml:"harnesses"`
 	Tools     []string   `toml:"tools"` // tool ids and "pack:" names; nil when the key is left out
 	Board     *Board     `toml:"board"`
+	Hermes    *Hermes    `toml:"hermes"`
 	ReadOnly  []ReadOnly `toml:"readonly"`
 	Snapshots Snapshots  `toml:"snapshots"`
+}
+
+// Hermes holds optional runtime settings for the Hermes Agent harness.
+type Hermes struct {
+	AutoStart bool `toml:"auto_start"` // start `hermes gateway run` when the box starts
 }
 
 // Snapshots says what snapshots of the workspace leave out and how many
@@ -308,6 +314,9 @@ func (b *Box) check(name string) error {
 		if err := b.Board.Check(); err != nil {
 			return fmt.Errorf("%sboard.%w", p, err)
 		}
+	}
+	if b.Hermes != nil && b.Hermes.AutoStart && !slices.Contains(b.Harnesses, "hermes") {
+		return errors.New(p + `hermes.auto_start needs "hermes" in harnesses`)
 	}
 	for _, h := range b.Allow {
 		if !HostName(h) {

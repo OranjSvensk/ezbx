@@ -72,19 +72,20 @@ type snapshotsSummary struct {
 }
 
 type boxSummary struct {
-	Name      string            `json:"name"`
-	Workspace string            `json:"workspace"`
-	Memory    string            `json:"memory,omitempty"`
-	CPUs      float64           `json:"cpus,omitempty"`
-	PIDs      int               `json:"pids"`
-	Network   string            `json:"network"`
-	Allow     []string          `json:"allow"`
-	Harnesses []string          `json:"harnesses"`
-	Tools     []string          `json:"tools"`
-	ToolsSet  bool              `json:"toolsSet"`
-	ReadOnly  []readOnlySummary `json:"readonly"`
-	Snapshots snapshotsSummary  `json:"snapshots"`
-	Board     *boardSummary     `json:"board,omitempty"`
+	Name            string            `json:"name"`
+	Workspace       string            `json:"workspace"`
+	Memory          string            `json:"memory,omitempty"`
+	CPUs            float64           `json:"cpus,omitempty"`
+	PIDs            int               `json:"pids"`
+	Network         string            `json:"network"`
+	Allow           []string          `json:"allow"`
+	Harnesses       []string          `json:"harnesses"`
+	Tools           []string          `json:"tools"`
+	ToolsSet        bool              `json:"toolsSet"`
+	ReadOnly        []readOnlySummary `json:"readonly"`
+	Snapshots       snapshotsSummary  `json:"snapshots"`
+	Board           *boardSummary     `json:"board,omitempty"`
+	HermesAutoStart bool              `json:"hermesAutoStart,omitempty"`
 }
 
 func engineKeyStatus(keyEnv string, getenv func(string) string) string {
@@ -176,7 +177,8 @@ func summarizeConfig(cfg *config.Config, cfgFile string, dirs paths.Dirs, home s
 				MaxFile: b.Snapshots.MaxFile,
 				Keep:    b.Snapshots.Keep,
 			},
-			Board: bs,
+			Board:           bs,
+			HermesAutoStart: b.Hermes != nil && b.Hermes.AutoStart,
 		})
 	}
 	return out

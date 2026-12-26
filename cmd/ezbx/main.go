@@ -88,6 +88,7 @@ Usage:
   ezbx gateway admin [--addr 127.0.0.1:PORT] [--token-file FILE] CALL
   ezbx gateway health [--addr 127.0.0.1:PORT]
   ezbx harness list [--box NAME] [--json] | ezbx harness add|remove ID... [--box NAME]
+  ezbx hermes status|start|stop|restart|logs [--box NAME] [--config FILE] [--json]
   ezbx harness update --box NAME  Prepare bundled harness versions without restarting
   ezbx harness updates            Check stable releases of verified harnesses (no installs)
   ezbx harness render ID --out FOLDER [--url ADDRESS] [--default MODEL]
@@ -271,6 +272,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(args) >= 1 && args[0] == "harness" {
 		return runHarness(args[1:], stdout, stderr)
+	}
+	if len(args) >= 1 && args[0] == "hermes" {
+		return runHermes(args[1:], stdout, stderr)
 	}
 	if len(args) >= 2 && args[0] == "gateway" {
 		switch args[1] {
