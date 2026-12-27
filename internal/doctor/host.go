@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/detect"
-	"github.com/OranjSvensk/ezbx/internal/images"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/detect"
+	"github.com/OranjSvensk/ezbx/v2/internal/images"
 )
 
 // Docker runs one docker command and returns what it printed. It is a field

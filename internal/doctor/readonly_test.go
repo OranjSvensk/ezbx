@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OranjSvensk/ezbx/internal/detect"
+	"github.com/OranjSvensk/ezbx/v2/internal/detect"
 )
 
 // roDocker answers the read-only script with reply, and records the

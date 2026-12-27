@@ -190,3 +190,34 @@ func TestDockerignoreLetsTheBuildFilesThrough(t *testing.T) {
 		}
 	}
 }
+
+// Go only finds a release from v2 on when the major version ends the module
+// path, so the install commands people copy must use the path in go.mod.
+func TestInstallCommandsUseTheModulePath(t *testing.T) {
+	mod, err := os.ReadFile("go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^module (\S+)`).FindSubmatch(mod)
+	if m == nil {
+		t.Fatal("go.mod has no module line")
+	}
+	want := string(m[1]) + "/cmd/ezbx"
+	install := regexp.MustCompile(`go install (github\.com/[^@\s]+)@`)
+	checked := 0
+	for _, name := range []string{"README.md", "docs/getting-started.md", ".github/workflows/release.yml"} {
+		data, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range install.FindAllSubmatch(data, -1) {
+			checked++
+			if got := string(f[1]); got != want {
+				t.Errorf("%s installs %s, want %s", name, got, want)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Error("found no go install command to check")
+	}
+}

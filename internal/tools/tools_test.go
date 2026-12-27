@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/OranjSvensk/ezbx/catalog"
+	"github.com/OranjSvensk/ezbx/v2/catalog"
 )
 
 // The real catalogue loads, every pack names real tools, and every tool a

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OranjSvensk/ezbx/catalog"
+	"github.com/OranjSvensk/ezbx/v2/catalog"
 )
 
 func TestRealProfiles(t *testing.T) {

@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/OranjSvensk/ezbx/harnesses"
-	"github.com/OranjSvensk/ezbx/internal/harness"
-	"github.com/OranjSvensk/ezbx/internal/images"
+	"github.com/OranjSvensk/ezbx/v2/harnesses"
+	"github.com/OranjSvensk/ezbx/v2/internal/harness"
+	"github.com/OranjSvensk/ezbx/v2/internal/images"
 )
 
 // dockerArch is the CPU architecture of the containers the Docker engine

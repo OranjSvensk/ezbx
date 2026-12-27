@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/harness"
-	"github.com/OranjSvensk/ezbx/internal/tools"
+	"github.com/OranjSvensk/ezbx/v2/internal/harness"
+	"github.com/OranjSvensk/ezbx/v2/internal/tools"
 )
 
 // Names and labels.

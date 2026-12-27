@@ -13,8 +13,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/adapter"
-	"github.com/OranjSvensk/ezbx/providers"
+	"github.com/OranjSvensk/ezbx/v2/internal/adapter"
+	"github.com/OranjSvensk/ezbx/v2/providers"
 )
 
 const testKey = "kv-docs-example-1"

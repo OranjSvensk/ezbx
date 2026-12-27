@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
 )
 
 // twoBoxes is a config with two boxes, one with snapshot settings and a

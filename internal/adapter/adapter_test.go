@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/OranjSvensk/ezbx/providers"
+	"github.com/OranjSvensk/ezbx/v2/providers"
 )
 
 // The adapters that ship inside ezbx must all load and pass validation.

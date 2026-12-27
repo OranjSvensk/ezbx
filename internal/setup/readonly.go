@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/paths"
-	"github.com/OranjSvensk/ezbx/internal/readonly"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/paths"
+	"github.com/OranjSvensk/ezbx/v2/internal/readonly"
 )
 
 // ReadOnlySummary is one read-only folder as the review screen shows it.

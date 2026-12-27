@@ -51,7 +51,7 @@ Or download a release archive from [GitHub Releases](https://github.com/OranjSve
 Or install with Go 1.27 or later:
 
 ```text
-go install github.com/OranjSvensk/ezbx/cmd/ezbx@v1.0.0
+go install github.com/OranjSvensk/ezbx/v2/cmd/ezbx@latest
 ```
 
 You can also build directly from a clone:

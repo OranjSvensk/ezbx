@@ -19,11 +19,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/harness"
-	"github.com/OranjSvensk/ezbx/internal/paths"
-	"github.com/OranjSvensk/ezbx/internal/setup"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/harness"
+	"github.com/OranjSvensk/ezbx/v2/internal/paths"
+	"github.com/OranjSvensk/ezbx/v2/internal/setup"
 )
 
 // codeBoxExists: ezbx create was asked for a box ezbx.toml already has.

@@ -17,16 +17,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OranjSvensk/ezbx"
-	"github.com/OranjSvensk/ezbx/catalog"
-	"github.com/OranjSvensk/ezbx/harnesses"
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/harness"
-	"github.com/OranjSvensk/ezbx/internal/images"
-	"github.com/OranjSvensk/ezbx/internal/paths"
-	"github.com/OranjSvensk/ezbx/internal/setup"
-	"github.com/OranjSvensk/ezbx/internal/tools"
+	"github.com/OranjSvensk/ezbx/v2"
+	"github.com/OranjSvensk/ezbx/v2/catalog"
+	"github.com/OranjSvensk/ezbx/v2/harnesses"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/harness"
+	"github.com/OranjSvensk/ezbx/v2/internal/images"
+	"github.com/OranjSvensk/ezbx/v2/internal/paths"
+	"github.com/OranjSvensk/ezbx/v2/internal/setup"
+	"github.com/OranjSvensk/ezbx/v2/internal/tools"
 )
 
 // imageSpecs works out the two images a box needs, from the files carried

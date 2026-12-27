@@ -107,7 +107,7 @@ jobs:
           - **Verification:** The Linux pilot runs all seven harnesses on Ubuntu 24.04 and 26.04 amd64 and on Ubuntu 24.04 arm64 through a fake model server. The Linux amd64 release archive runs the Pi acceptance test before publication.
           - **Windows:** Scoop updates on its own. A Winget package has been submitted and will be available once it is reviewed.
           - **Roadmap:** The macOS pilot, cloud API keys, more harnesses and a graphical front end come after 1.0.0.
-          - **Getting started:** Download an archive below (verify against \`checksums.txt\`) or install with \`go install github.com/OranjSvensk/ezbx/cmd/ezbx@${tag}\`, then see [docs/getting-started.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/getting-started.md).
+          - **Getting started:** Download an archive below (verify against \`checksums.txt\`) or install with \`go install github.com/OranjSvensk/ezbx/v2/cmd/ezbx@${tag}\`, then see [docs/getting-started.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/docs/getting-started.md).
 
           EOF
           if [ -f "docs/releases/${tag}.md" ]; then

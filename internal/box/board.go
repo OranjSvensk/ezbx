@@ -17,8 +17,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/paths"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/paths"
 )
 
 const BoardKeyMount = "/run/ezbx/board-key"

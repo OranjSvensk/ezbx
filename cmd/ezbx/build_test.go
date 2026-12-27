@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/images"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/images"
 )
 
 func tags(specs []images.Spec) string {

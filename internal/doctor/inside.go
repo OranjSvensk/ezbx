@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
 )
 
 // InsideConfig says what the inside checks expect. They run in a throwaway

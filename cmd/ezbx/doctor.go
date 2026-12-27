@@ -15,11 +15,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/harnesses"
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/detect"
-	"github.com/OranjSvensk/ezbx/internal/doctor"
-	"github.com/OranjSvensk/ezbx/internal/harness"
+	"github.com/OranjSvensk/ezbx/v2/harnesses"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/detect"
+	"github.com/OranjSvensk/ezbx/v2/internal/doctor"
+	"github.com/OranjSvensk/ezbx/v2/internal/harness"
 )
 
 // runDoctor checks a box from the host and from inside its network.

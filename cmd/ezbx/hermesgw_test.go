@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OranjSvensk/ezbx/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
 )
 
 func TestHermesAutoStartConfigAndBoxUpdate(t *testing.T) {

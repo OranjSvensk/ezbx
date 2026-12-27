@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
 )
 
 func TestCheckBoardDistinguishesHostBridgeFailure(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/OranjSvensk/ezbx/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
 )
 
 // Profile is a named starter preset of harnesses, tools and network rules

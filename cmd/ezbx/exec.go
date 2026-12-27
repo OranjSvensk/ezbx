@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
 )
 
 // maxCaptured is how much of each of stdout and stderr ezbx exec --json

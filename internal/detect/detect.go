@@ -20,8 +20,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/adapter"
-	"github.com/OranjSvensk/ezbx/internal/jsonpath"
+	"github.com/OranjSvensk/ezbx/v2/internal/adapter"
+	"github.com/OranjSvensk/ezbx/v2/internal/jsonpath"
 )
 
 // maxBody stops a misbehaving server from making us read forever.

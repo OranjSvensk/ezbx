@@ -23,13 +23,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/adapter"
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/detect"
-	"github.com/OranjSvensk/ezbx/internal/events"
-	"github.com/OranjSvensk/ezbx/internal/gateway"
-	"github.com/OranjSvensk/ezbx/providers"
+	"github.com/OranjSvensk/ezbx/v2/internal/adapter"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/detect"
+	"github.com/OranjSvensk/ezbx/v2/internal/events"
+	"github.com/OranjSvensk/ezbx/v2/internal/gateway"
+	"github.com/OranjSvensk/ezbx/v2/providers"
 )
 
 const (
