@@ -50,7 +50,7 @@ Trusted: you, your inference engine, Docker Desktop and its VM, Windows, and oth
 
 ### Box to engine
 
-- **Control:** the gateway forwards to one fixed engine address, `/v1/...` paths only, GET, HEAD and POST only, with path checks (no `.`, `..`, `//`, backslashes or control characters), no protocol upgrades, size and time limits. The engine's key is added by the gateway and never enters the box. The gateway's log records requests without their content.
+- **Control:** the gateway forwards to one fixed engine address, `/v1/...` paths only, GET, HEAD and POST only, with path checks (no `.`, `..`, `//`, backslashes or control characters), no protocol upgrades, size and time limits. A request with a picture, recording, video or file given as a link is refused in every network mode, because a model server that fetches it would do so from outside the box, past the box's network rules; so is a body the gateway can't read as JSON or a file upload. The engine's key is added by the gateway and never enters the box. The gateway's log records requests without their content.
 - **Proven by:** gateway tests, [isolation-test.md](isolation-test.md) ("With a real engine", "The engine key file").
 - **`ezbx exec`:** runs as the agent, like `ezbx shell`, and refuses `--env` variables that would change the proxy, `HOME`, `PATH` or `USER`, or that look like secrets, so a program driving ezbx can't hand the box a key by mistake. Proven by `TestCheckExecEnv`.
 
@@ -88,6 +88,7 @@ These are real and not solved by ezbx. Most have a habit that helps.
 | **A container escape** through a Linux kernel, runc or Docker Desktop bug. | Containers share the VM's kernel. | Keep Docker Desktop updated; run `ezbx doctor` after upgrades. |
 | **A harness or its dependencies are malicious.** Pinning stops a silent change, not a bad version that was pinned. | ezbx trusts the versions in `ezbx.lock`. | The box contains it like a misled agent; review lockfile changes. |
 | **The engine's own `/v1` API.** The agent can call any `/v1` route the engine offers, and can keep the GPU busy. | The gateway doesn't filter by route inside `/v1`. You can cap concurrent model requests per box with `[gateway] max_model_requests` ([gateway.md](gateway.md)). | Use an engine whose `/v1` API holds nothing you'd mind the agent using. |
+| **Tools a model server runs itself.** Some servers can search the web, fetch pages or call remote MCP servers when a request asks for it, as Anthropic's own API can. That happens outside the box, whatever its network mode. | The gateway checks requests for links to media, not for these tools. | Use a local model server without such tools when the box must stay offline, or turn them off at the provider. |
 | **Release archives aren't signed.** Checksums prove an archive matches the release, not who built it. | Signing isn't set up. | Install with `go install`, or build from a checkout you trust. |
 
 ## Out of scope

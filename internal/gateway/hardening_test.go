@@ -264,7 +264,7 @@ func TestLargeBodiesShareOneMemoryBudget(t *testing.T) {
 	var once sync.Once
 	letGo := func() { once.Do(func() { close(release) }) }
 	t.Cleanup(letGo)
-	body := strings.Repeat("x", 1000)
+	body := `"` + strings.Repeat("x", 998) + `"`
 
 	// The first request holds 1000 bytes of the 1500-byte budget while the engine works.
 	first := make(chan int, 1)

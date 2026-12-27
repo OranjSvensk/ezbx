@@ -34,7 +34,7 @@ type entry struct {
 	TokensOut int `json:"tokens_out,omitempty"`
 
 	// Blocked means the network rules refused the request, and Reason says
-	// which rule (on the model route, only network_airgap). A failed lookup or
+	// which rule (on the model route, network_airgap or media_link). A failed lookup or
 	// connection through the proxy has a Reason too, but is not Blocked.
 	Blocked bool   `json:"blocked,omitempty"`
 	Reason  string `json:"reason,omitempty"`

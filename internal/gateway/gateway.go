@@ -128,6 +128,7 @@ type reqInfo struct {
 	cancel     context.CancelFunc
 	idleHit    atomic.Bool
 	cut        atomic.Bool   // ended by a change to airgap
+	mediaLink  bool          // refused for media given as a link (medialink.go)
 	listBudget int64         // shared memory reserved for rewriting the model list
 	queued     time.Duration // time spent waiting for a turn (queue.go)
 
@@ -330,6 +331,8 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case !open:
 			e.Blocked, e.Reason = true, reasonAirgap
+		case info.mediaLink:
+			e.Blocked, e.Reason = true, reasonMediaLink
 		case info.cut.Load():
 			e.Closed = "network_tightened"
 		case r.Context().Err() != nil:
@@ -363,6 +366,11 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request) {
 			writeError(rec, http.StatusServiceUnavailable, "gateway_busy", "The gateway is holding too many large requests. Try again shortly.")
 		case errors.As(err, &tooBig):
 			writeError(rec, http.StatusRequestEntityTooLarge, "request_too_large", "The request body is too large.")
+		case errors.Is(err, errMediaLink):
+			info.mediaLink = true
+			writeError(rec, http.StatusBadRequest, reasonMediaLink, "Pictures, recordings, videos and files can't be sent as links, because the model server would fetch them from outside the box. Download the file in the box, then send it inside the request as base64 data.")
+		case errors.Is(err, errNotJSON):
+			writeError(rec, http.StatusBadRequest, "bad_request", "The request body must be valid JSON or a multipart/form-data upload.")
 		default:
 			writeError(rec, http.StatusBadRequest, "bad_request", "The request body could not be read.")
 		}
@@ -506,8 +514,9 @@ func (g *Gateway) setAirgap(on bool) int {
 	return n
 }
 
-// readModel reads the request body (up to the size limit) to learn which
-// model was asked for, then puts the body back for forwarding. It returns how
+// readModel reads the request body (up to the size limit) to check it for
+// links to media and learn which model was asked for, then puts the body back
+// for forwarding. It returns how
 // many bytes of the shared memory budget it holds; the caller gives them back.
 func (g *Gateway) readModel(w http.ResponseWriter, r *http.Request, info *reqInfo) (int64, error) {
 	if r.Body == nil || r.Body == http.NoBody {
@@ -543,6 +552,10 @@ func (g *Gateway) readModel(w http.ResponseWriter, r *http.Request, info *reqInf
 	body := buf.Bytes()
 	held := int64(len(body))
 	g.buffered.give(want - held)
+
+	if err := checkMedia(r.Header.Get("Content-Type"), body); err != nil {
+		return held, err
+	}
 
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	r.ContentLength = held
