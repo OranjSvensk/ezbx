@@ -111,8 +111,7 @@ type anthropicMsg struct {
 }
 
 type anthropicBlock struct {
-	Type      string          `json:"type"`
-	Text      string          `json:"text,omitempty"`
+	contentBlock
 	ID        string          `json:"id,omitempty"`
 	Name      string          `json:"name,omitempty"`
 	Input     json.RawMessage `json:"input,omitempty"`
@@ -173,15 +172,11 @@ func anthropicToChat(areq anthropicRequest) map[string]any {
 		if json.Unmarshal(m.Content, &blocks) != nil {
 			continue
 		}
-		var texts []string
+		var parts, toolPics []contentPart
 		var toolCalls []map[string]any
 		var toolResults []map[string]any
 		for _, b := range blocks {
 			switch b.Type {
-			case "text":
-				if b.Text != "" {
-					texts = append(texts, b.Text)
-				}
 			case "tool_use":
 				args := "{}"
 				if len(b.Input) > 0 {
@@ -196,15 +191,17 @@ func anthropicToChat(areq anthropicRequest) map[string]any {
 					},
 				})
 			case "tool_result":
-				toolResults = append(toolResults, map[string]any{
-					"role":         "tool",
-					"tool_call_id": b.ToolUseID,
-					"content":      extractText(b.Content),
-				})
+				msg, pics := chatToolResult(b.ToolUseID, b.Content)
+				toolResults = append(toolResults, msg)
+				toolPics = append(toolPics, pics...)
+			default:
+				if p, ok := b.part(); ok {
+					parts = append(parts, p)
+				}
 			}
 		}
-		if len(texts) > 0 || len(toolCalls) > 0 {
-			msg := map[string]any{"role": m.Role, "content": strings.Join(texts, "\n")}
+		if len(parts) > 0 || len(toolCalls) > 0 {
+			msg := map[string]any{"role": m.Role, "content": chatContent(m.Role, parts)}
 			if len(toolCalls) > 0 {
 				msg["tool_calls"] = toolCalls
 			}
@@ -212,6 +209,9 @@ func anthropicToChat(areq anthropicRequest) map[string]any {
 		}
 		for _, tr := range toolResults {
 			msgs = append(msgs, tr)
+		}
+		if len(toolPics) > 0 {
+			msgs = append(msgs, map[string]any{"role": "user", "content": chatContent("user", toolPics)})
 		}
 	}
 	out := map[string]any{
@@ -247,30 +247,6 @@ func anthropicToChat(areq anthropicRequest) map[string]any {
 		out["tools"] = tools
 	}
 	return out
-}
-
-func extractText(raw json.RawMessage) string {
-	if len(raw) == 0 {
-		return ""
-	}
-	var s string
-	if json.Unmarshal(raw, &s) == nil {
-		return s
-	}
-	var blocks []struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
-	}
-	if json.Unmarshal(raw, &blocks) == nil {
-		var parts []string
-		for _, b := range blocks {
-			if b.Text != "" {
-				parts = append(parts, b.Text)
-			}
-		}
-		return strings.Join(parts, "\n")
-	}
-	return string(raw)
 }
 
 type chatCompletionResp struct {
@@ -617,7 +593,19 @@ func responsesToChat(rreq responsesRequest) map[string]any {
 	} else {
 		var items []responsesItem
 		_ = json.Unmarshal(rreq.Input, &items)
+		// Pictures from tool results wait here until the run of results ends,
+		// because tool messages must directly follow the call they answer.
+		var toolPics []contentPart
+		flushPics := func() {
+			if len(toolPics) > 0 {
+				msgs = append(msgs, map[string]any{"role": "user", "content": chatContent("user", toolPics)})
+				toolPics = nil
+			}
+		}
 		for _, it := range items {
+			if it.Type != "function_call_output" {
+				flushPics()
+			}
 			switch it.Type {
 			case "function_call":
 				args := it.Arguments
@@ -637,11 +625,9 @@ func responsesToChat(rreq responsesRequest) map[string]any {
 					}},
 				})
 			case "function_call_output":
-				msgs = append(msgs, map[string]any{
-					"role":         "tool",
-					"tool_call_id": it.CallID,
-					"content":      extractText(it.Output),
-				})
+				msg, pics := chatToolResult(it.CallID, it.Output)
+				msgs = append(msgs, msg)
+				toolPics = append(toolPics, pics...)
 			default:
 				role := it.Role
 				if role == "" {
@@ -652,10 +638,11 @@ func responsesToChat(rreq responsesRequest) map[string]any {
 				}
 				msgs = append(msgs, map[string]any{
 					"role":    role,
-					"content": extractText(it.Content),
+					"content": chatContent(role, contentParts(it.Content)),
 				})
 			}
 		}
+		flushPics()
 	}
 	if len(msgs) == 0 {
 		msgs = []map[string]any{{"role": "user", "content": ""}}
