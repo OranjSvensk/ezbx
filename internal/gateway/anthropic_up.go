@@ -263,10 +263,15 @@ func chatToAnthropic(creq chatRequest) map[string]any {
 				systemParts = append(systemParts, text)
 			}
 		case "tool":
+			parts := contentParts(m.Content)
+			var content any = joinText(parts)
+			if len(pictures(parts)) > 0 {
+				content = anthropicBlocks(parts)
+			}
 			appendMsg("user", map[string]any{
 				"type":        "tool_result",
 				"tool_use_id": m.ToolCallID,
-				"content":     extractText(m.Content),
+				"content":     content,
 			})
 		case "assistant":
 			var blocks []map[string]any
@@ -294,9 +299,7 @@ func chatToAnthropic(creq chatRequest) map[string]any {
 			}
 			appendMsg("assistant", blocks...)
 		default:
-			if text := extractText(m.Content); text != "" {
-				appendMsg("user", map[string]any{"type": "text", "text": text})
-			}
+			appendMsg("user", anthropicBlocks(contentParts(m.Content))...)
 		}
 	}
 	if len(messages) == 0 {
