@@ -18,11 +18,11 @@ ezbx is a one-command setup for running AI coding and agent tools inside a sandb
 
 ## Get started
 
-Install Docker Engine 28 or later and start your local model server. [Download v2.1.0](https://github.com/OranjSvensk/ezbx/releases/tag/v2.1.0) for Windows, Linux or macOS on amd64 or arm64. Check the archive against `checksums.txt` and put the executable on your `PATH`. With Go 1.27 or later, you can also install the exact release directly.
+Install Docker Engine 28 or later. Start your local model server if you plan to use a local model, or configure a supported harness to use your own account instead ([how to](docs/getting-started.md#using-your-own-account)). [Download the v2.1.0 CLI](https://github.com/OranjSvensk/ezbx/releases/tag/v2.1.0) for Windows, Linux or macOS on amd64 or arm64. Check the archive against `checksums.txt` and put the executable on your `PATH`.
 
-```sh
-go install github.com/OranjSvensk/ezbx/cmd/ezbx@v2.1.0
-```
+The release archives contain the CLI, not the desktop application. To use the Wails GUI, build it from source using the [desktop instructions below](#desktop-gui).
+
+To build the CLI from the tagged source instead, check out `v2.1.0` and run `go build ./cmd/ezbx` with Go 1.27 or later.
 
 ```sh
 ezbx --version
@@ -56,7 +56,7 @@ See the [setup guide](docs/getting-started.md), [example configuration](ezbx.tom
 | Images | `ezbx build` builds from pinned versions in `ezbx.lock`, with the tool packs you chose ([docs/build.md](docs/build.md)) |
 | The box | `ezbx up` / `down`, `ezbx shell [harness]`, `ezbx harness add\|remove\|list` |
 | Model servers | Any server with an OpenAI- or Anthropic-compatible API, or LM Studio's own (`openai`, `anthropic`, `lmstudio`; [docs/engine-adapters.md](docs/engine-adapters.md)); `ezbx engine detect` / `use`. All seven harnesses [select the `default` alias](docs/getting-started.md#choosing-the-default-model) when a default model is configured. |
-| Desktop GUI | Standalone Wails v2 app in [`gui/`](gui/README.md) with Overview cards, New Sandbox wizard, Network & Settings, Doctor, Undo & Snapshots, Windows system tray, managed board bridge sidecar, and Windows Credential Manager board keys |
+| Desktop GUI | Source-built standalone Wails v2 app in [`gui/`](gui/README.md) with Overview cards, New Sandbox wizard, Network & Settings, Doctor, Undo & Snapshots, Windows system tray, managed board bridge sidecar, and Windows Credential Manager board keys |
 | Your own account | `account = ["claude"]`, `["codex"]`, or `["agy"]` lets Claude Code, Codex or the Antigravity CLI use your own account in a box, with no model server needed ([how to](docs/getting-started.md#using-your-own-account)) |
 | Hermes & Discord | `ezbx hermes status\|start\|stop\|restart\|logs --json`, `[box.<name>.hermes] auto_start = true`, opt-in `discord = true` (`requirements-discord.lock`), and Discord checks in `ezbx doctor` |
 | Network | `ezbx net airgap\|off\|allow\|on` switches modes. Use `ezbx net allow HOST` to approve a host. |
@@ -80,7 +80,7 @@ See the [setup guide](docs/getting-started.md), [example configuration](ezbx.tom
 
 ## Desktop GUI
 
-ezbx includes a standalone Wails v2 React + TypeScript desktop app in [`gui/`](gui/README.md) with its own `gui/go.mod`, driving the CLI over `contractVersion: 1` JSON so the core CLI and gateway stay zero-dependency.
+The ezbx source includes a standalone Wails v2 React + TypeScript desktop app in [`gui/`](gui/README.md) with its own `gui/go.mod`, driving the CLI over `contractVersion: 1` JSON so the core CLI and gateway stay zero-dependency.
 
 > Screenshots below show sanitized demo data. Antigravity CLI (`agy`) boxes are not listed in the GUI yet—set those up from the CLI (`account = ["agy"]`, `network = "allow"`).
 
