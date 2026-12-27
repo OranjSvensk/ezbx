@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OranjSvensk/ezbx/internal/detect"
+	"github.com/OranjSvensk/ezbx/v2/internal/detect"
 )
 
 // fakeDocker answers docker commands from canned JSON shaped like the real

@@ -18,12 +18,12 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/OranjSvensk/ezbx"
-	"github.com/OranjSvensk/ezbx/catalog"
-	"github.com/OranjSvensk/ezbx/harnesses"
-	"github.com/OranjSvensk/ezbx/internal/format"
-	"github.com/OranjSvensk/ezbx/internal/harness"
-	"github.com/OranjSvensk/ezbx/internal/tools"
+	"github.com/OranjSvensk/ezbx/v2"
+	"github.com/OranjSvensk/ezbx/v2/catalog"
+	"github.com/OranjSvensk/ezbx/v2/harnesses"
+	"github.com/OranjSvensk/ezbx/v2/internal/format"
+	"github.com/OranjSvensk/ezbx/v2/internal/harness"
+	"github.com/OranjSvensk/ezbx/v2/internal/tools"
 )
 
 var update = flag.Bool("update", false, "rewrite ezbx.lock at the repository root")

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/readonly"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/readonly"
 )
 
 func makeFiles(t *testing.T, root string, files map[string]string) {

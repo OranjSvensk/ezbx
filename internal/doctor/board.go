@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
 )
 
 func hostBoardAddr(u *url.URL) string {

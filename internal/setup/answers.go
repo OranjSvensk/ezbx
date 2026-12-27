@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
 )
 
 // Answers are the settings init writes to ezbx.toml.

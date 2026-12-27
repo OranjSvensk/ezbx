@@ -9,9 +9,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/OranjSvensk/ezbx/harnesses"
-	"github.com/OranjSvensk/ezbx/internal/detect"
-	"github.com/OranjSvensk/ezbx/internal/format"
+	"github.com/OranjSvensk/ezbx/v2/harnesses"
+	"github.com/OranjSvensk/ezbx/v2/internal/detect"
+	"github.com/OranjSvensk/ezbx/v2/internal/format"
 )
 
 func TestEmbeddedManifestsLoad(t *testing.T) {

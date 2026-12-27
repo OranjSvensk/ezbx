@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/paths"
-	"github.com/OranjSvensk/ezbx/internal/setup"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/paths"
+	"github.com/OranjSvensk/ezbx/v2/internal/setup"
 )
 
 func accountConfig(t *testing.T, root, settings string) (*config.Config, error) {

@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/catalog"
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/paths"
-	"github.com/OranjSvensk/ezbx/internal/setup"
-	"github.com/OranjSvensk/ezbx/internal/tools"
+	"github.com/OranjSvensk/ezbx/v2/catalog"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/paths"
+	"github.com/OranjSvensk/ezbx/v2/internal/setup"
+	"github.com/OranjSvensk/ezbx/v2/internal/tools"
 )
 
 func visitedFlags(fs *flag.FlagSet) map[string]bool {

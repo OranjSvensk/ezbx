@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
 )
 
 func names(imgs []box.LocalImage) string {

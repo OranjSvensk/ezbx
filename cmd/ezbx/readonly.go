@@ -11,11 +11,11 @@ import (
 	"path"
 	"strings"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/doctor"
-	"github.com/OranjSvensk/ezbx/internal/readonly"
-	"github.com/OranjSvensk/ezbx/internal/setup"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/doctor"
+	"github.com/OranjSvensk/ezbx/v2/internal/readonly"
+	"github.com/OranjSvensk/ezbx/v2/internal/setup"
 )
 
 // readOnlyEntries hands the config's read-only folders to the box package.

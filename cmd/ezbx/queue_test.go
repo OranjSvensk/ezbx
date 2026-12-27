@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OranjSvensk/ezbx/internal/config"
-	"github.com/OranjSvensk/ezbx/internal/gateway"
-	"github.com/OranjSvensk/ezbx/internal/paths"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/gateway"
+	"github.com/OranjSvensk/ezbx/v2/internal/paths"
 )
 
 // The config and the gateway check the same limit; a value one accepts and

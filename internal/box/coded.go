@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/OranjSvensk/ezbx/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
 )
 
 // Error codes of the runtime contract (docs/runtime-contract.md). A refusal

@@ -17,8 +17,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/events"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/events"
 )
 
 // recordEvent reports a journal failure on stderr without changing the

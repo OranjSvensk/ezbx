@@ -19,9 +19,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/OranjSvensk/ezbx/internal/format"
-	"github.com/OranjSvensk/ezbx/internal/paths"
-	"github.com/OranjSvensk/ezbx/internal/readonly"
+	"github.com/OranjSvensk/ezbx/v2/internal/format"
+	"github.com/OranjSvensk/ezbx/v2/internal/paths"
+	"github.com/OranjSvensk/ezbx/v2/internal/readonly"
 )
 
 // Config is the whole file.

@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
 )
 
 func checkBoardHost(ctx context.Context, docker box.Docker, gatewayUser, raw string) error {

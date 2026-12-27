@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/OranjSvensk/ezbx/internal/detect"
-	"github.com/OranjSvensk/ezbx/internal/format"
+	"github.com/OranjSvensk/ezbx/v2/internal/detect"
+	"github.com/OranjSvensk/ezbx/v2/internal/format"
 )
 
 // Model holds the facts a harness config can use for one model.

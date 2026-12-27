@@ -8,7 +8,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/OranjSvensk/ezbx/internal/ui"
+	"github.com/OranjSvensk/ezbx/v2/internal/ui"
 )
 
 // showBanner prints the banner when w is a terminal, so piped or scripted

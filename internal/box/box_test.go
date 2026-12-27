@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/harness"
+	"github.com/OranjSvensk/ezbx/v2/internal/harness"
 )
 
 func testPlan(t *testing.T) Plan {

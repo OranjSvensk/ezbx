@@ -12,8 +12,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/adapter"
-	"github.com/OranjSvensk/ezbx/providers"
+	"github.com/OranjSvensk/ezbx/v2/internal/adapter"
+	"github.com/OranjSvensk/ezbx/v2/providers"
 )
 
 // fakeEngine starts a server that answers the given paths with the given JSON.

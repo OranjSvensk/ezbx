@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OranjSvensk/ezbx/internal/readonly"
+	"github.com/OranjSvensk/ezbx/v2/internal/readonly"
 )
 
 func TestMountSpec(t *testing.T) {

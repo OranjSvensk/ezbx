@@ -11,7 +11,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
 )
 
 // gatewayUserFor keeps Docker Desktop's image identity. With local native

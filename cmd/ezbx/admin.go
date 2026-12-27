@@ -21,11 +21,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/images"
-	"github.com/OranjSvensk/ezbx/internal/paths"
-	"github.com/OranjSvensk/ezbx/internal/setup"
-	"github.com/OranjSvensk/ezbx/internal/snapshot"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/images"
+	"github.com/OranjSvensk/ezbx/v2/internal/paths"
+	"github.com/OranjSvensk/ezbx/v2/internal/setup"
+	"github.com/OranjSvensk/ezbx/v2/internal/snapshot"
 )
 
 // runAdminShell opens a root shell for the human in a temporary container

@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/box"
-	"github.com/OranjSvensk/ezbx/internal/doctor"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
+	"github.com/OranjSvensk/ezbx/v2/internal/doctor"
 )
 
 const hermesUsage = `Usage:

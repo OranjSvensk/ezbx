@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/OranjSvensk/ezbx/internal/harness"
+	"github.com/OranjSvensk/ezbx/v2/internal/harness"
 )
 
 const registryLimit = 1 << 20

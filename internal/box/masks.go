@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/OranjSvensk/ezbx/internal/readonly"
+	"github.com/OranjSvensk/ezbx/v2/internal/readonly"
 )
 
 // readOnlyInside is where read-only folders appear in the box.

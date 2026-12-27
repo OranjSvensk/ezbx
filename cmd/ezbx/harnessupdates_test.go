@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/OranjSvensk/ezbx/internal/harness"
+	"github.com/OranjSvensk/ezbx/v2/internal/harness"
 )
 
 type registryStub func(*http.Request) (*http.Response, error)

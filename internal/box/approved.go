@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/OranjSvensk/ezbx/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/config"
 )
 
 // Hosts approved with "ezbx net allow" are kept in the box's state folder,
