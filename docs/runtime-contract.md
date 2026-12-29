@@ -200,7 +200,7 @@ ezbx version --json
   "ok": true,
   "version": "0.8.0",
   "contractVersion": 1,
-  "features": ["account-login", "board-key-file", "board-route", "error-codes-v2", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-masks", "status-v1"],
+  "features": ["account-login", "board-key-file", "board-route", "error-codes-v2", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-files", "readonly-masks", "status-v1"],
   "platform": "windows/amd64"
 }
 ```

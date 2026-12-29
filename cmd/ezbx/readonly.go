@@ -42,8 +42,30 @@ func readOnlyPlan(b *config.Box, ws, home string, own []string, stdout io.Writer
 	var out []box.ReadOnlyMount
 	var all [][]readonly.Mask
 	for _, f := range folders {
-		if st, err := os.Stat(f.Path); err != nil || !st.IsDir() {
-			return nil, fmt.Errorf("read-only folder %s doesn't exist or isn't a folder", f.Path)
+		st, err := os.Lstat(f.Path)
+		if err != nil {
+			return nil, fmt.Errorf("read-only path %s doesn't exist or can't be read", f.Path)
+		}
+		if st.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+			return nil, fmt.Errorf("read-only path %s is a link; choose the real file or folder instead", f.Path)
+		}
+		if !st.IsDir() {
+			if !st.Mode().IsRegular() {
+				return nil, fmt.Errorf("read-only path %s isn't a regular file or folder", f.Path)
+			}
+			if len(f.Mask) > 0 || len(f.Unmask) > 0 {
+				return nil, fmt.Errorf("read-only file %s can't use mask or unmask; remove those settings or mount its folder instead", f.Path)
+			}
+			m := box.ReadOnlyMount{Name: f.Name, Path: f.Path, File: true}
+			inside := m.Inside()
+			if st.Size() <= readonly.MaxScanSize {
+				for _, fd := range readonly.Scan(f.Path, []string{""}) {
+					fmt.Fprintf(stdout, "warning: %s looks like it holds %s, and the agent can read it. Remove it from ezbx.toml, or move it\n", path.Join(inside, fd.Rel), fd.Kind)
+				}
+			}
+			fmt.Fprintf(stdout, "read-only: %s at %s (file)\n", f.Path, inside)
+			out = append(out, m)
+			continue
 		}
 		w, err := readonly.Walk(f.Path, f.Matcher)
 		if err != nil {

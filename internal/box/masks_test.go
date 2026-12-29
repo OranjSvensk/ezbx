@@ -119,6 +119,35 @@ func TestUnmasked(t *testing.T) {
 	}
 }
 
+func TestUnmaskedSingleFile(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, "notes.md")
+	if err := os.WriteFile(file, []byte("hello"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := ReadOnlyMount{Name: "notes.md", Path: file, File: true}
+	got, w, err := Unmasked(m)
+	if err != nil || len(got) != 0 || len(w.Scan) != 1 || w.Scan[0] != "" {
+		t.Fatalf("regular file: %v %+v %v", got, w, err)
+	}
+	p := testPlan(t)
+	p.ReadOnly = []ReadOnlyMount{m}
+	args := strings.Join(p.BoxArgs(), "\n")
+	want := "--mount\ntype=bind,src=" + file + ",dst=/readonly/notes.md,readonly"
+	if !strings.Contains(args, want) {
+		t.Errorf("missing single-file mount arg:\n%s", args)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(file, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := Unmasked(m); err == nil || !strings.Contains(err.Error(), "no longer a regular file") {
+		t.Errorf("replaced with folder: %v", err)
+	}
+}
+
 // up records the read-only folders before the box starts, up without them
 // removes an old record, and down removes it.
 func TestUpAndDownKeepTheRecord(t *testing.T) {

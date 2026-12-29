@@ -91,5 +91,10 @@ func checkReadOnly(p, ws, home string, own, system []string) error {
 	if pat, ok := defaults.Match(filepath.ToSlash(p), true); ok {
 		return fmt.Errorf("read-only folder %s would be masked whole by the default %q; it holds credentials, so it can't be shown to the agent", p, pat)
 	}
+	for dir := filepath.Dir(p); filepath.Dir(dir) != dir; dir = filepath.Dir(dir) {
+		if pat, ok := defaults.Match(filepath.ToSlash(dir), true); ok {
+			return fmt.Errorf("read-only path %s sits inside %s, which matches the default mask %q; it holds credentials, so it can't be shown to the agent", p, dir, pat)
+		}
+	}
 	return nil
 }

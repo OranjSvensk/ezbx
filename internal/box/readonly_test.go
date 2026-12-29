@@ -59,6 +59,8 @@ func TestResolveReadOnly(t *testing.T) {
 		"holds ws":      {[]ReadOnlyEntry{{Path: filepath.Join(home, "ezbx")}}, "overlaps the workspace"},
 		"ssh":           {[]ReadOnlyEntry{{Path: filepath.Join(home, ".ssh")}}, `default ".ssh/"`},
 		"SSH any case":  {[]ReadOnlyEntry{{Path: filepath.Join(home, ".SSH")}}, `default ".ssh/"`},
+		"file in ssh":   {[]ReadOnlyEntry{{Path: filepath.Join(home, ".ssh", "config")}}, `default mask ".ssh/"`},
+		"env file":      {[]ReadOnlyEntry{{Path: filepath.Join(home, "app", ".env")}}, `default ".env"`},
 		"gcloud":        {[]ReadOnlyEntry{{Path: filepath.Join(home, ".config", "gcloud")}}, `default ".config/gcloud/"`},
 		"overlap":       {[]ReadOnlyEntry{{Path: filepath.Join(root, "a")}, {Path: filepath.Join(root, "a", "b")}}, "overlap"},
 		"overlap other": {[]ReadOnlyEntry{{Path: filepath.Join(root, "a", "b")}, {Path: filepath.Join(root, "a")}}, "overlap"},
