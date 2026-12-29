@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,12 +38,14 @@ func runBoxUpdate(args []string, stdout, stderr io.Writer) int {
 	asJSON := fs.Bool("json", false, "print one JSON result")
 
 	network := fs.String("network", "", "airgap, off, allow or on")
-	var allow, readonly, harnesses, toolItems listFlag
+	var allow, addAllow, removeAllow, readonly, harnesses, toolItems listFlag
 	clearAllow := fs.Bool("clear-allow", false, "clear the box's allowlist")
 	clearReadOnly := fs.Bool("clear-readonly", false, "remove all read-only folders from this box")
 	clearBoard := fs.Bool("clear-board", false, "remove the box's MCP board route")
 	toolsSet := false
 	fs.Var(&allow, "allow", "hosts for allow mode (repeatable or comma-separated)")
+	fs.Var(&addAllow, "add-allow", "add hosts to the box's allowlist (repeatable or comma-separated)")
+	fs.Var(&removeAllow, "remove-allow", "remove hosts from the box's allowlist (repeatable or comma-separated)")
 	fs.Var(&readonly, "readonly", "read-only host folders (repeatable)")
 	fs.Var(&harnesses, "harness", "harnesses, such as pi,hermes (repeatable or comma-separated)")
 	fs.Func("tools", "tool packs and tools, such as pack:coding,ffmpeg, or none", func(s string) error {
@@ -74,7 +77,7 @@ func runBoxUpdate(args []string, stdout, stderr io.Writer) int {
 		return report(stderr, err)
 	}
 	if len(words) > 0 || len(rest) > 0 {
-		return fail(*boxFlag, usageError("Usage: ezbx box update [--box NAME] [--config FILE] [--network MODE] [--allow HOST]... [--harness LIST] [--tools LIST] [--memory 8g] [--cpus N] [--pids N] [--readonly FOLDER]... [--board-url URL (--board-key-env NAME | --board-key-file FILE) | --clear-board] [--plan] [--json]"))
+		return fail(*boxFlag, usageError("Usage: ezbx box update [--box NAME] [--config FILE] [--network MODE] [--allow HOST | --add-allow HOST | --remove-allow HOST | --clear-allow]... [--harness LIST] [--tools LIST] [--memory 8g] [--cpus N] [--pids N] [--readonly FOLDER | --clear-readonly]... [--board-url URL (--board-key-env NAME | --board-key-file FILE) | --clear-board] [--plan] [--json]"))
 	}
 	dirs, err := paths.Default()
 	if err != nil {
@@ -108,8 +111,11 @@ func runBoxUpdate(args []string, stdout, stderr io.Writer) int {
 			a.Allow = nil
 		}
 	}
-	if *clearAllow && set["allow"] {
-		return fail(name, usageError("--clear-allow and --allow cannot be used together"))
+	if *clearAllow && (set["allow"] || set["add-allow"] || set["remove-allow"]) {
+		return fail(name, usageError("--clear-allow cannot be combined with --allow, --add-allow or --remove-allow"))
+	}
+	if set["allow"] && (set["add-allow"] || set["remove-allow"]) {
+		return fail(name, usageError("--allow cannot be combined with --add-allow or --remove-allow"))
 	}
 	if *clearAllow {
 		a.Allow = nil
@@ -125,6 +131,31 @@ func runBoxUpdate(args []string, stdout, stderr io.Writer) int {
 			}
 			a.Allow = append(a.Allow, h)
 		}
+	} else if set["add-allow"] || set["remove-allow"] {
+		if set["add-allow"] && a.Network != "allow" {
+			return fail(name, usageError("--add-allow needs network = allow"))
+		}
+		drop := map[string]bool{}
+		for _, h := range removeAllow {
+			drop[strings.ToLower(h)] = true
+		}
+		next := make([]string, 0, len(a.Allow)+len(addAllow))
+		for _, h := range a.Allow {
+			lh := strings.ToLower(h)
+			if !drop[lh] && !slices.Contains(next, lh) {
+				next = append(next, lh)
+			}
+		}
+		for _, h := range addAllow {
+			lh := strings.ToLower(h)
+			if !config.HostName(lh) {
+				return fail(name, usageError(fmt.Sprintf("add-allow %q: use a host name such as registry.npmjs.org or *.example.com", h)))
+			}
+			if !slices.Contains(next, lh) {
+				next = append(next, lh)
+			}
+		}
+		a.Allow = next
 	}
 	if set["harness"] {
 		known, err := verifiedHarnesses()
@@ -190,7 +221,18 @@ func runBoxUpdate(args []string, stdout, stderr io.Writer) int {
 		ws := filepath.Clean(paths.ExpandHome(a.Workspace, home))
 		entries := make([]box.ReadOnlyEntry, 0, len(readonly))
 		for _, p := range readonly {
-			entries = append(entries, box.ReadOnlyEntry{Path: p})
+			entry := box.ReadOnlyEntry{Path: p}
+			cand := filepath.Clean(paths.ExpandHome(p, home))
+			for _, prev := range a.ReadOnly {
+				prevPath := filepath.Clean(paths.ExpandHome(prev.Path, home))
+				if paths.Within(cand, prevPath) && paths.Within(prevPath, cand) {
+					entry.Name = prev.Name
+					entry.Mask = slices.Clone(prev.Mask)
+					entry.Unmask = slices.Clone(prev.Unmask)
+					break
+				}
+			}
+			entries = append(entries, entry)
 		}
 		resolved, err := box.ResolveReadOnly(entries, ws, home, []string{dirs.Config, dirs.State}, systemDirs())
 		if err != nil {
@@ -198,7 +240,7 @@ func runBoxUpdate(args []string, stdout, stderr io.Writer) int {
 		}
 		a.ReadOnly = make([]config.ReadOnly, 0, len(resolved))
 		for _, r := range resolved {
-			a.ReadOnly = append(a.ReadOnly, config.ReadOnly{Path: r.Path, Name: r.Name})
+			a.ReadOnly = append(a.ReadOnly, config.ReadOnly{Path: r.Path, Name: r.Name, Mask: r.Mask, Unmask: r.Unmask})
 		}
 	}
 	boardFlagSet := set["board-url"] || set["board-key-env"] || set["board-key-file"]

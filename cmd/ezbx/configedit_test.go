@@ -163,3 +163,57 @@ func TestDoctorSnapshotReviewResetJSON(t *testing.T) {
 		t.Fatalf("reset --list --json: %d %s / %s", code, out.String(), errOut.String())
 	}
 }
+
+func TestBoxUpdatePreservesReadOnlyRulesAndEditsAllow(t *testing.T) {
+	home, work := createHome(t)
+	cfgFile := filepath.Join(home, "ezbx.toml")
+	docs := filepath.Join(work, "docs")
+	notes := filepath.Join(work, "notes")
+	ws := filepath.Join(work, "main")
+	for _, d := range []string{docs, notes, ws} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	initial := "version = 1\n" +
+		"[box.main]\nworkspace = '" + ws + "'\nnetwork = 'allow'\nallow = ['example.com', 'api.github.com']\nharnesses = ['pi']\n" +
+		"[[box.main.readonly]]\npath = '" + docs + "'\nname = 'team-docs'\nmask = ['secret.yml']\nunmask = ['.npmrc']\n"
+	if err := os.WriteFile(cfgFile, []byte(initial), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errOut bytes.Buffer
+	if code := run([]string{"box", "update", "--box", "main", "--readonly", docs, "--readonly", notes, "--add-allow", "Registry.NPMJS.org", "--add-allow", "example.com", "--remove-allow", "api.github.com", "--json"}, &out, &errOut); code != 0 {
+		t.Fatalf("box update failed: %d %s %s", code, out.String(), errOut.String())
+	}
+	cfg, err := config.Load(cfgFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := cfg.Get("main")
+	if strings.Join(b.Allow, ",") != "example.com,registry.npmjs.org" {
+		t.Errorf("unexpected allowlist: %v", b.Allow)
+	}
+	if len(b.ReadOnly) != 2 {
+		t.Fatalf("expected 2 readonly entries, got %+v", b.ReadOnly)
+	}
+	if b.ReadOnly[0].Name != "team-docs" || strings.Join(b.ReadOnly[0].Mask, ",") != "secret.yml" || strings.Join(b.ReadOnly[0].Unmask, ",") != ".npmrc" {
+		t.Errorf("lost custom readonly rules: %+v", b.ReadOnly[0])
+	}
+	if b.ReadOnly[1].Name != "notes" {
+		t.Errorf("unexpected second readonly entry: %+v", b.ReadOnly[1])
+	}
+
+	// Conflicting and invalid allow flags are refused.
+	for _, args := range [][]string{
+		{"box", "update", "--box", "main", "--allow", "a.example", "--add-allow", "b.example", "--json"},
+		{"box", "update", "--box", "main", "--clear-allow", "--remove-allow", "a.example", "--json"},
+		{"box", "update", "--box", "main", "--add-allow", "127.0.0.1", "--json"},
+	} {
+		out.Reset()
+		errOut.Reset()
+		if code := run(args, &out, &errOut); code != 2 {
+			t.Errorf("%v: got exit %d, want 2 (%s %s)", args, code, out.String(), errOut.String())
+		}
+	}
+}
