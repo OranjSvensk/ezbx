@@ -39,13 +39,16 @@ func TestUpChecksReadOnlyFirst(t *testing.T) {
 	dirs := paths.Dirs{Config: filepath.Join(root, "cfg"), State: filepath.Join(root, "cfg", "state")}
 	ws := filepath.ToSlash(filepath.Join(root, "ws"))
 	ro := filepath.ToSlash(filepath.Join(root, "ref"))
-	write(t, root, map[string]string{"ref/a.txt": "x", "ref/.ssh/k": "x"})
+	write(t, root, map[string]string{"ref/a.txt": "x", "ref/.env": "x", "ref/.ssh/k": "x"})
 	base := "version = 1\n[box.vt]\nworkspace = '" + ws + "'\nharnesses = ['pi']\n" +
 		"[engine]\napi = 'openai'\nurl = 'http://127.0.0.1:9'\n"
 	cases := map[string]string{
 		"[[box.vt.readonly]]\npath = '" + ro + "'\n":                           "Nothing answered at http://127.0.0.1:9",
 		"[[box.vt.readonly]]\npath = '" + ro + "/gone'\n":                      "doesn't exist",
-		"[[box.vt.readonly]]\npath = '" + ro + "/a.txt'\n":                     "isn't a folder",
+		"[[box.vt.readonly]]\npath = '" + ro + "/a.txt'\n":                     "Nothing answered at http://127.0.0.1:9",
+		"[[box.vt.readonly]]\npath = '" + ro + "/a.txt'\nmask = ['x']\n":       "can't use mask or unmask",
+		"[[box.vt.readonly]]\npath = '" + ro + "/.env'\n":                      `default ".env"`,
+		"[[box.vt.readonly]]\npath = '" + ro + "/.ssh/k'\n":                    `default mask ".ssh/"`,
 		"[[box.vt.readonly]]\npath = '" + ws + "/sub'\n":                       "overlaps the workspace",
 		"[[box.vt.readonly]]\npath = '" + ro + "/.ssh'\n":                      `default ".ssh/"`,
 		"[[box.vt.readonly]]\npath = '" + filepath.ToSlash(dirs.State) + "'\n": "ezbx's own folder",
@@ -113,6 +116,31 @@ func TestReadOnlyPlan(t *testing.T) {
 	}
 	if ms, err := readOnlyPlan(&config.Box{}, ws, home, nil, &out); err != nil || ms != nil {
 		t.Errorf("no folders: %v %v", ms, err)
+	}
+}
+
+func TestReadOnlyPlanSingleFile(t *testing.T) {
+	root := t.TempDir()
+	home := filepath.Join(root, "home")
+	ws := filepath.Join(home, "ws")
+	fakeAWS := "AK" + "IA" + strings.Repeat("Q", 16)
+	write(t, root, map[string]string{"notes.md": "id = " + fakeAWS})
+	file := filepath.Join(root, "notes.md")
+	b := &config.Box{ReadOnly: []config.ReadOnly{{Path: file}}}
+	var out bytes.Buffer
+	ms, err := readOnlyPlan(b, ws, home, nil, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ms) != 1 || !ms[0].File || ms[0].Name != "notes.md" || ms[0].Path != file {
+		t.Fatalf("unexpected mount: %+v", ms)
+	}
+	text := out.String()
+	if !strings.Contains(text, "warning: /readonly/notes.md looks like it holds an AWS access key") || !strings.Contains(text, "/readonly/notes.md (file)") {
+		t.Errorf("unexpected output:\n%s", text)
+	}
+	if strings.Contains(text, fakeAWS) {
+		t.Error("the output shows the secret itself")
 	}
 }
 

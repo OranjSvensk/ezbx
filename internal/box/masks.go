@@ -25,6 +25,7 @@ const readOnlyInside = "/readonly"
 type ReadOnlyMount struct {
 	Name   string          `json:"name"`
 	Path   string          `json:"path"`
+	File   bool            `json:"file,omitempty"`
 	Mask   []string        `json:"mask,omitempty"`
 	Unmask []string        `json:"unmask,omitempty"`
 	Masks  []readonly.Mask `json:"masks"`
@@ -114,6 +115,20 @@ func RemoveMasks(stateDir string) error {
 // file added since, which the box can read (docs/readonly.md, R5). The walk
 // is returned too, for a content check.
 func Unmasked(m ReadOnlyMount) ([]string, readonly.Walked, error) {
+	if m.File {
+		st, err := os.Lstat(m.Path)
+		if err != nil {
+			return nil, readonly.Walked{}, err
+		}
+		if st.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 || !st.Mode().IsRegular() {
+			return nil, readonly.Walked{}, fmt.Errorf("read-only file %s is no longer a regular file", m.Path)
+		}
+		var w readonly.Walked
+		if st.Size() <= readonly.MaxScanSize {
+			w.Scan = []string{""}
+		}
+		return nil, w, nil
+	}
 	matcher, err := readonly.NewMatcher(m.Mask, m.Unmask)
 	if err != nil {
 		return nil, readonly.Walked{}, err
