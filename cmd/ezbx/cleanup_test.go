@@ -8,6 +8,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -41,7 +43,7 @@ func TestDestroyScope(t *testing.T) {
 }
 
 func TestCleanupFlags(t *testing.T) {
-	for _, s := range []string{"--plan --yes", "--home-only --remove-config", "--home-only --builds-only", "--builds-only --images", "--keep-images --images", "--plan-id stale"} {
+	for _, s := range []string{"--containers-only --images", "--containers-only --remove-config", "--plan --yes", "--home-only --remove-config", "--home-only --builds-only", "--builds-only --images", "--keep-images --images", "--plan-id stale"} {
 		var b bytes.Buffer
 		if runDestroy(strings.Fields(s), &b, &b) == 0 || !strings.Contains(b.String(), "incompatible") {
 			t.Errorf("%s: %s", s, b.String())
@@ -103,5 +105,59 @@ func TestHarnessUpdateJSONUsage(t *testing.T) {
 	var env envelope
 	if err := json.Unmarshal(out.Bytes(), &env); err != nil || env.OK || env.Error == nil || env.Error.Code != "invalid_args" {
 		t.Fatalf("unexpected envelope: %s (%v)", out.String(), err)
+	}
+}
+
+func TestDownRefusesDifferentBox(t *testing.T) {
+	r := &box.Runner{Docker: func(_ context.Context, _ []byte, args ...string) ([]byte, error) {
+		if args[0] == "version" {
+			return []byte("29.9.3"), nil
+		}
+		if args[1] == "rm" {
+			t.Fatal("removed foreign resource")
+		}
+		return []byte("ezbx-t-box|true|other"), nil
+	}}
+	if err := r.Down(context.Background(), "t", t.TempDir()); err == nil {
+		t.Fatal("wrong owner accepted")
+	}
+}
+
+func TestStateBindingDetectsChangedBackups(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "backup")
+	write := func(path, text string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	binding := func() string {
+		t.Helper()
+		got, err := stateBinding(dir)
+		if err != nil || got == "" {
+			t.Fatalf("state binding: %q, %v", got, err)
+		}
+		return got
+	}
+	write(file, "old")
+	old := binding()
+	write(file, "new")
+	current := binding()
+	if old == current {
+		t.Fatal("same-size change reused the old cleanup plan")
+	}
+	write(box.KeyFileIn(dir), "transient")
+	if current != binding() {
+		t.Fatal("runtime teardown would invalidate the durable state check")
+	}
+	if err := os.Mkdir(filepath.Join(dir, "empty"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if current == binding() {
+		t.Fatal("missed a new empty directory")
+	}
+	if _, err := stateBinding(file); err == nil {
+		t.Fatal("accepted a file as the box state directory")
 	}
 }

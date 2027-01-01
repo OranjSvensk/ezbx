@@ -12,7 +12,7 @@ ezbx admin shell [--net] [-- COMMAND...]     a root shell beside the box
 ezbx reset [--rebuild] [--restore ID] [--yes] [--no-doctor]
 ezbx reset --list                            the backups reset has made
 ezbx destroy [--box NAME] [--remove-config] [--images|--keep-images]
-             [--home-only|--builds-only] [--plan | --yes [--plan-id ID]] [--json]
+             [--containers-only|--home-only|--builds-only] [--plan | --yes [--plan-id ID]] [--json]
                                              remove box resources (never the workspace)
 ezbx box list [--config FILE] [--json]       list configured and ezbx-labeled boxes
 ezbx box inspect [--box NAME] [--versions] [--json]
@@ -49,6 +49,6 @@ Decided before the code was written (design decisions 16 and 17).
 
 - An admin shell with `--net` reaches the whole internet; the box's network switch doesn't apply to it.
 - `destroy` removes only its box's images that no other box in `ezbx.toml` needs and no container uses (design decision 27). Older builds and images of boxes no longer in `ezbx.toml` stay until `ezbx build --prune` or `ezbx destroy --images`, which removes every ezbx image no container uses, as 0.3 did. `--remove-config` takes only the box's section out of `ezbx.toml` when other boxes stay.
-- With `--plan --json`, `destroy` previews the exact removal list, categories, kept images, busy sessions, `before` summary, and a `planId` bound to the box name, scope, exact resource list, and image IDs. Repeating the same command with `--yes --plan-id ID` refuses to delete anything if the resource set changed. `--home-only` removes only the stopped box's home volume, `--builds-only` removes only eligible box images, and `--keep-images` preserves images during removal. Every container, network, and volume check verifies both `ezbx.managed=true` and `ezbx.box=NAME`.
+- With `--plan --json`, `destroy` previews the exact removal list, categories, kept images, busy sessions, `before` summary, and a `planId` bound to the box name, scope, exact resource list, and image IDs. Repeating the same command with `--yes --plan-id ID` refuses to delete anything if the resource set changed. Run `ezbx destroy --box NAME --containers-only --plan --json` to preview removing just the containers and networks. This keeps the home volume, state, configuration and images. `--home-only` removes only the stopped box's home volume, `--builds-only` removes only eligible box images, and `--keep-images` preserves images during removal. Every container, network, and volume check verifies both `ezbx.managed=true` and `ezbx.box=NAME`.
 - No global Docker build cache prune is performed; `ezbx box inspect` reports build cache usage read-only.
 - A backup holds the agent's home, the config and the approved hosts, not the snapshots (they stay where they are) or the images (they can be built again).

@@ -41,7 +41,7 @@ func TestAccountBoxNeedsNoModelServer(t *testing.T) {
 	if want := []string{"api.anthropic.com", "claude.ai", "example.com", "platform.claude.com"}; !slices.Equal(plan.Allow, want) {
 		t.Errorf("allowlist %v, want %v", plan.Allow, want)
 	}
-	if plan.Env["CLAUDE_CONFIG_DIR"] == "" || plan.Env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] != "" {
+	if plan.Env["CLAUDE_CONFIG_DIR"] != "/home/agent/.claude-account" || plan.Env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] != "1" {
 		t.Errorf("environment %v isn't the account's", plan.Env)
 	}
 	if flags := strings.Join(plan.GatewayArgs(), " "); !strings.Contains(flags, "--no-engine") || strings.Contains(flags, "--upstream") {
@@ -49,7 +49,7 @@ func TestAccountBoxNeedsNoModelServer(t *testing.T) {
 	}
 	tg := target{name: "vt", cfg: cfg}
 	argv, err := shellArgs(tg, "claude", nil, false)
-	if err != nil || !slices.Contains(argv, "CLAUDE_CONFIG_DIR="+plan.Env["CLAUDE_CONFIG_DIR"]) {
+	if err != nil || !slices.Contains(argv, "CLAUDE_CONFIG_DIR="+plan.Env["CLAUDE_CONFIG_DIR"]) || !slices.Contains(argv, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1") {
 		t.Errorf("ezbx shell doesn't use the account settings: %v %v", argv, err)
 	}
 }

@@ -62,7 +62,7 @@ See the [setup guide](docs/getting-started.md), [example configuration](ezbx.tom
 | Network | `ezbx net airgap\|off\|allow\|on` switches modes. Use `ezbx net allow HOST` to approve a host. |
 | Read-only folders | Host folders the agent may read at `/readonly/<name>`, with secret files masked ([docs/readonly.md](docs/readonly.md)) |
 | Undo | `ezbx snapshot` / `review` / `rewind`; `ezbx shell` takes a snapshot first ([docs/snapshots.md](docs/snapshots.md)) |
-| For the human | `ezbx admin shell` (a separate root container), `ezbx reset` (with a backup), `ezbx destroy` (scoped previews and `--plan-id` revalidation; never the workspace), `ezbx box list` / `inspect` (storage and version inspection), `ezbx doctor` including host-side Git hygiene checks ([docs/admin.md](docs/admin.md)) |
+| For the human | `ezbx admin shell` (a separate root container), `ezbx reset` (with a backup), `ezbx destroy` (scoped previews including `--containers-only` and `--plan-id` revalidation; never the workspace), `ezbx box list` / `inspect` (storage and version inspection), `ezbx doctor` including host-side Git hygiene checks ([docs/admin.md](docs/admin.md)) |
 | Several boxes | `[box.<name>]` sections in one `ezbx.toml`, sharing the model server; `--box NAME` |
 | For other programs | `ezbx version --json`, `create`, `start`, `exec`, `status`, `stop`, `destroy --json`, and `ezbx events --jsonl` for live events and recent replay. ([docs/runtime-contract.md](docs/runtime-contract.md)) |
 | Local MCP board | An optional per-box route through the [gateway](docs/gateway.md) keeps the board key out of the box. |
@@ -153,6 +153,10 @@ ezbx exec --box NAME -- hermes chat --format stream-json --max-turns 1 --ignore-
 Hermes writes one JSON record per line. Look for a `system` record with subtype `init`, streamed `text` records and a final `result` with `exit_code` 0 on success. These are Hermes records. For box activity and gateway events, see the [ezbx runtime contract](docs/runtime-contract.md).
 
 ## Release highlights
+
+Full cleanup checks the contents of saved state, including backups, against the reviewed plan. If those files change, preview again. Large snapshots can take longer to check. Before release, verify the packaged build with a disposable live Docker box.
+
+To rehearse a release, run **Release** manually in GitHub Actions and enter a candidate version such as `v2.2.0`. It builds the archives, checks the hashes and tests the Linux package without publishing. Only a version tag push triggers publication.
 
 - [v2.2.0](docs/releases/v2.2.0.md) adds scoped cleanup previews with `--plan` / `--plan-id`, `ezbx.box` ownership checks, `ezbx box list` / `inspect`, `ezbx build --rebuild`, `ezbx harness update --rebuild --json`, `ezbx harness updates --offline`, and Google Antigravity update discovery.
 - [v2.1.0](docs/releases/v2.1.0.md) adds the Antigravity CLI with your own Google account.

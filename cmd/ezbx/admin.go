@@ -146,8 +146,8 @@ func adminShellOpen(name string, running bool) string {
 
 // imagesUsedByOthers lists the images (by name and by ID) that containers
 // other than this box's own use.
-func imagesUsedByOthers(ctx context.Context, n box.Names, name string) (map[string]bool, error) {
-	out, err := dockerIn(ctx, nil, "container", "ls", "--all", "--format", "{{.Names}}|{{.Image}}")
+func imagesUsedByOthers(ctx context.Context, r *box.Runner, n box.Names, name string) (map[string]bool, error) {
+	out, err := r.Docker(ctx, nil, "container", "ls", "--all", "--format", "{{.Names}}|{{.Image}}")
 	if err != nil {
 		return nil, fmt.Errorf("listing containers: %w", err)
 	}
@@ -208,7 +208,64 @@ func stateDirFor(t target) (string, error) {
 	return dir, nil
 }
 
-// runDestroy removes everything ezbx made for a box, never the workspace.
+// stateBinding includes exact file contents and empty directories. DownReviewed
+// clears the three transient runtime records, so only durable entries participate
+// in the second check immediately before removing the folder.
+func stateBinding(dir string) (string, error) {
+	root, err := os.Lstat(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !root.IsDir() || root.Mode()&os.ModeSymlink != 0 {
+		return "", fmt.Errorf("unexpected state folder: %s", dir)
+	}
+	h := sha256.New()
+	err = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path == box.KeyFileIn(dir) || path == box.MasksFileIn(dir) || path == filepath.Join(dir, "board-key") {
+			if !entry.Type().IsRegular() {
+				return fmt.Errorf("unexpected runtime record: %s", path)
+			}
+			return nil
+		}
+		fmt.Fprintf(h, "%q:%d:", path, entry.Type())
+		switch {
+		case entry.IsDir():
+			return nil
+		case entry.Type()&os.ModeSymlink != 0:
+			target, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(h, "%q", target)
+			return nil
+		case entry.Type().IsRegular():
+			f, err := os.Open(path)
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			sum := sha256.New()
+			if _, err := io.Copy(sum, f); err != nil {
+				return err
+			}
+			h.Write(sum.Sum(nil))
+			return nil
+		default:
+			return fmt.Errorf("unexpected state entry: %s", path)
+		}
+	})
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
 // Bind unattended cleanup to a reviewed resource list, independent of Docker listing order.
 func removalID(name string, items []string) string {
 	ordered := append([]string(nil), items...)
@@ -242,6 +299,7 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	plan := fs.Bool("plan", false, "preview the exact removal set without changing anything")
 	expected := fs.String("plan-id", "", "refuse if the preview changed")
+	containersOnly := fs.Bool("containers-only", false, "remove only containers and networks")
 	keep := fs.Bool("keep-images", false, "leave all images intact")
 	homeOnly := fs.Bool("home-only", false, "remove only the stopped box home volume")
 	builds := fs.Bool("builds-only", false, "remove only eligible box images")
@@ -269,7 +327,7 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	if len(words) != 0 {
 		return refuse(usageError("Usage: ezbx destroy [--box NAME] [--remove-config] [--images] [--yes] [--json]"))
 	}
-	if (*plan && *yes) || (*expected != "" && !*yes) || (*keep && (*allImages || *builds)) || (*homeOnly && (*allImages || *builds)) || (*alsoConfig && (*homeOnly || *builds)) || (*allImages && *builds) {
+	if (*containersOnly && (*homeOnly || *builds || *alsoConfig || *allImages || *keep)) || (*plan && *yes) || (*expected != "" && !*yes) || (*keep && (*allImages || *builds)) || (*homeOnly && (*allImages || *builds)) || (*alsoConfig && (*homeOnly || *builds)) || (*allImages && *builds) {
 		return refuse(usageError("incompatible cleanup options"))
 	}
 	if *asJSON && !*yes && !*plan {
@@ -302,7 +360,11 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	n := box.NamesFor(t.name)
 	scope := destroyScope(*alsoConfig, *allImages, *keep, *homeOnly, *builds)
 	var list []string
+	if *containersOnly {
+		scope = "containers-only"
+	}
 	var bindItems []string
+	ids := map[string]string{}
 	categories := map[string]any{
 		"containers": []string{},
 		"networks":   []string{},
@@ -329,10 +391,20 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 		if ok && (*homeOnly || *builds) && item.kind == "container" {
 			return refuse(fmt.Errorf("stop box %q before selective cleanup", t.name))
 		}
-		if ok && !*builds && (!*homeOnly || item.kind == "volume") {
+		if ok && !(*containersOnly && item.kind == "volume") && !*builds && (!*homeOnly || item.kind == "volume") {
 			entry := fmt.Sprintf("%-9s %s: %s", item.kind, item.name, item.what)
 			list = append(list, entry)
-			bindItems = append(bindItems, entry)
+			format := "{{.Id}}"
+			if item.kind == "volume" {
+				format = "{{.CreatedAt}}"
+			}
+			identity, err := dockerIn(ctx, nil, item.kind, "inspect", "--format", format, item.name)
+			id := strings.TrimSpace(string(identity))
+			if err != nil || id == "" || id == "<no value>" {
+				return refuse(fmt.Errorf("cannot verify %s identity", item.name))
+			}
+			ids[item.name] = id
+			bindItems = append(bindItems, entry+"@"+id)
 			switch item.kind {
 			case "container":
 				containersCat = append(containersCat, item.name)
@@ -344,7 +416,14 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	var stateBytes int64
-	if st, err := os.Stat(stateDir); err == nil && st.IsDir() && !*homeOnly && !*builds {
+	var reviewedState string
+	if !*homeOnly && !*builds && !*containersOnly {
+		reviewedState, err = stateBinding(stateDir)
+		if err != nil {
+			return refuse(err)
+		}
+	}
+	if reviewedState != "" {
 		size, files := dirSize(stateDir)
 		stateBytes = size
 		snaps := countGlob(filepath.Join(stateDir, "snapshots", "snaps", "*.json"))
@@ -352,7 +431,7 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 		entry := fmt.Sprintf("%-9s %s: %d files, %s, with %d snapshot(s) (the workspace's undo history) and %d backup(s)",
 			"folder", stateDir, files, snapshot.Bytes(size), snaps, backups)
 		list = append(list, entry)
-		bindItems = append(bindItems, entry)
+		bindItems = append(bindItems, entry+"@"+reviewedState)
 		stateCat = append(stateCat, entry)
 	}
 	imgs, err := r.Images(ctx)
@@ -361,14 +440,17 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	}
 	// Only this box's images go, unless --images: another box in ezbx.toml
 	// may need the same ones, and any that a container uses are kept.
-	usedByOthers, err := imagesUsedByOthers(ctx, n, t.name)
+	usedByOthers, err := imagesUsedByOthers(ctx, r, n, t.name)
 	if err != nil {
 		return refuse(err)
 	}
 	own, others := imageOwners(t.cfg, t.name)
 	removeImgs, keptImages := destroyImages(imgs, usedByOthers, own, others, *allImages)
-	if *keep || *homeOnly {
+	if *keep || *homeOnly || *containersOnly {
 		reason := "kept by --keep-images"
+		if *containersOnly {
+			reason = "kept by --containers-only"
+		}
 		if *homeOnly {
 			reason = "kept by --home-only"
 		}
@@ -427,6 +509,16 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 		"images":     len(imagesCat),
 		"stateBytes": stateBytes,
 		"stateSize":  snapshot.Bytes(stateBytes),
+	}
+	if *alsoConfig {
+		for _, path := range []string{cfgFile, cfgFile + ".previous"} {
+			data, err := os.ReadFile(path)
+			if err == nil {
+				bindItems = append(bindItems, fmt.Sprintf("%s@%x", path, sha256.Sum256(data)))
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return refuse(err)
+			}
+		}
 	}
 	planID := removalID(t.name+"|"+scope, bindItems)
 	if *expected != "" && *expected != planID {
@@ -501,9 +593,15 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	removed := []string{}
 	did := func(prefix string) { markRemoved(list, &removed, prefix) }
 	if !*builds && !*homeOnly {
-		if ok, _ := r.Exists(ctx, "container", box.AdminName(t.name)); ok {
-			if _, err := dockerIn(ctx, nil, "container", "rm", "--force", box.AdminName(t.name)); err != nil {
-				fail(err)
+		if ok, err := r.ExistsForBox(ctx, "container", box.AdminName(t.name), t.name); err != nil {
+			return refuse(err)
+		} else if ok {
+			id := ids[box.AdminName(t.name)]
+			if id == "" {
+				return refuse(errors.New("admin shell changed; preview again"))
+			}
+			if _, err := dockerIn(ctx, nil, "container", "rm", "--force", id); err != nil {
+				return refuse(err)
 			} else {
 				did(fmt.Sprintf("%-9s %s", "container", box.AdminName(t.name)))
 			}
@@ -511,14 +609,18 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 		var downOut bytes.Buffer
 		downRunner := *r
 		downRunner.Out = io.MultiWriter(out, &downOut)
-		if err := downRunner.Down(ctx, t.name, t.dirs.Box(t.name)); err != nil {
-			fail(err)
+		if err := downRunner.DownReviewed(ctx, t.name, t.dirs.Box(t.name), ids); err != nil {
+			return refuse(err)
 		}
 		for _, prefix := range downRemovedPrefixes(downOut.String()) {
 			did(prefix)
 		}
 	}
-	if !*builds {
+	if created := ids[n.Home]; created != "" {
+		current, err := dockerIn(ctx, nil, "volume", "inspect", "--format", "{{.CreatedAt}}", n.Home)
+		if err != nil || strings.TrimSpace(string(current)) != created {
+			return refuse(errors.New("volume changed; preview again"))
+		}
 		if had, err := r.RemoveVolumeForBox(ctx, n.Home, t.name); err != nil {
 			fail(err)
 		} else if had {
@@ -526,13 +628,26 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	for _, img := range removeImgs {
+		if !strings.Contains(img.Name, "<none>") {
+			actual, err := dockerIn(ctx, nil, "image", "inspect", "--format", "{{.Id}}", img.Name)
+			if err != nil || !strings.HasPrefix(strings.TrimPrefix(strings.TrimSpace(string(actual)), "sha256:"), img.ID) {
+				return refuse(errors.New("image changed; preview again"))
+			}
+		}
 		if err := r.RemoveImage(ctx, img); err != nil {
 			fail(err)
 		} else {
 			did(fmt.Sprintf("%-9s %s", "image", img.Name))
 		}
 	}
-	if _, err := os.Stat(stateDir); err == nil && !*homeOnly && !*builds {
+	if reviewedState != "" {
+		current, err := stateBinding(stateDir)
+		if err != nil {
+			return refuse(err)
+		}
+		if current != reviewedState {
+			return refuse(errors.New("box state changed during cleanup; remaining files kept, preview again"))
+		}
 		if err := os.RemoveAll(stateDir); err != nil {
 			fail(err)
 		} else {
@@ -560,7 +675,7 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(out, "removed file", f)
 		}
 	}
-	if failed == 0 && !*builds && !*homeOnly {
+	if failed == 0 && !*builds && !*homeOnly && !*containersOnly {
 		recordEvent(t, "box.destroyed", map[string]any{}, 0, stderr)
 	}
 	if *asJSON {
@@ -587,7 +702,7 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 		afterImages := 0
 		if imgsAfter, err := r.Images(ctx); err == nil {
 			remAfter, _ := destroyImages(imgsAfter, usedByOthers, own, others, *allImages)
-			if *keep || *homeOnly {
+			if *keep || *homeOnly || *containersOnly {
 				remAfter = nil
 			}
 			afterImages = len(remAfter)

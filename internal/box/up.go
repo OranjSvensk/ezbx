@@ -452,6 +452,11 @@ func (r *Runner) logTail(ctx context.Context, name string) string {
 // then the engine key file in stateDir, which only the gateway used. The
 // home volume, the rest of the state folder and the workspace are kept.
 func (r *Runner) Down(ctx context.Context, box, stateDir string) error {
+	return r.DownReviewed(ctx, box, stateDir, nil)
+}
+
+// DownReviewed uses immutable Docker IDs when a cleanup plan was supplied.
+func (r *Runner) DownReviewed(ctx context.Context, box, stateDir string, ids map[string]string) error {
 	if err := r.CheckDocker(ctx); err != nil {
 		return err
 	}
@@ -461,20 +466,27 @@ func (r *Runner) Down(ctx context.Context, box, stateDir string) error {
 	for _, item := range []struct{ kind, name string }{
 		{"container", n.Box}, {"container", n.Gateway}, {"network", n.Inside}, {"network", n.Outside},
 	} {
-		f, err := r.lookup(ctx, item.kind, item.name)
+		f, err := r.LookupOwned(ctx, item.kind, item.name)
 		if err != nil {
 			return err
 		}
 		switch {
-		case !f.exists:
+		case !f.Exists:
 			continue
-		case !f.managed:
+		case !f.Managed || f.BoxLabel != box:
 			refused = append(refused, item.kind+" "+item.name)
 			continue
 		}
-		args := []string{"network", "rm", item.name}
+		ref := item.name
+		if ids != nil {
+			ref = ids[item.name]
+			if ref == "" {
+				return fmt.Errorf("unexpected resource %s; preview again", item.name)
+			}
+		}
+		args := []string{"network", "rm", ref}
 		if item.kind == "container" {
-			args = []string{"container", "rm", "--force", item.name}
+			args = []string{"container", "rm", "--force", ref}
 		}
 		if _, err := r.run(ctx, args...); err != nil {
 			return fmt.Errorf("removing %s %s: %w", item.kind, item.name, err)
@@ -500,7 +512,7 @@ func (r *Runner) Down(ctx context.Context, box, stateDir string) error {
 		r.say("box %q was not up; nothing to remove", box)
 	}
 	if len(refused) > 0 {
-		return fmt.Errorf("left alone because ezbx didn't create them: %s", strings.Join(refused, ", "))
+		return fmt.Errorf("left alone because ownership did not match: %s", strings.Join(refused, ", "))
 	}
 	return nil
 }

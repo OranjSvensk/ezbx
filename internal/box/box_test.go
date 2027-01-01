@@ -324,12 +324,15 @@ func newFake() *fakeDocker {
 		images:     map[string]string{"ezbx-gateway:aaa": "in-gw", "ezbx-box:bbb": "in-box"}}
 }
 
-func list(m map[string]bool) []byte {
+func list(m map[string]bool, line string) []byte {
 	var b strings.Builder
 	for n, managed := range m {
 		b.WriteString(n + "|")
 		if managed {
 			b.WriteString("true")
+			if strings.Contains(line, "ezbx.box") {
+				b.WriteString("|t")
+			}
 		}
 		b.WriteString("\n")
 	}
@@ -352,11 +355,11 @@ func (f *fakeDocker) run(_ context.Context, stdin []byte, args ...string) ([]byt
 		}
 		return []byte(label + "\n"), nil
 	case strings.HasPrefix(line, "container ls"):
-		return list(f.containers), nil
+		return list(f.containers, line), nil
 	case strings.HasPrefix(line, "network ls"):
-		return list(f.networks), nil
+		return list(f.networks, line), nil
 	case strings.HasPrefix(line, "volume ls"):
-		return list(f.volumes), nil
+		return list(f.volumes, line), nil
 	case strings.HasPrefix(line, "network inspect"):
 		return []byte(f.insideJSON), nil
 	case strings.HasPrefix(line, "network create"):

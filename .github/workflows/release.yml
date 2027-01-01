@@ -4,6 +4,12 @@
 name: Release
 
 on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Version to build and test without publishing (e.g. v2.2.0)
+        required: true
+        type: string
   push:
     tags:
       - 'v*'
@@ -40,6 +46,8 @@ jobs:
 
   release:
     needs: verify
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.candidate || github.ref_name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -54,8 +62,9 @@ jobs:
       - name: Build release archives
         run: |
           set -eu
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+[.][0-9]+[.][0-9]+(-[a-zA-Z0-9.-]+)?$ ]] || exit 1
           mkdir -p dist
-          tag="${GITHUB_REF_NAME}"
+          tag="${RELEASE_TAG}"
           ldflags="-s -w -X main.version=${tag}"
 
           for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
@@ -68,11 +77,11 @@ jobs:
               bin="ezbx.exe"
             fi
             CGO_ENABLED=0 GOOS="${goos}" GOARCH="${goarch}" go build -trimpath -ldflags="${ldflags}" -o "${stage}/${bin}" ./cmd/ezbx
-            cp README.md LICENSE ezbx.toml.example "${stage}/"
+            cp README.md LICENSE NOTICE ezbx.toml.example "${stage}/"
             if [ "${goos}" = "windows" ]; then
-              (cd "${stage}" && zip -q "../dist/ezbx-${tag}-${goos}-${goarch}.zip" "${bin}" README.md LICENSE ezbx.toml.example)
+              (cd "${stage}" && zip -q "../dist/ezbx-${tag}-${goos}-${goarch}.zip" "${bin}" README.md LICENSE NOTICE ezbx.toml.example)
             else
-              tar -C "${stage}" -czf "dist/ezbx-${tag}-${goos}-${goarch}.tar.gz" "${bin}" README.md LICENSE ezbx.toml.example
+              tar -C "${stage}" -czf "dist/ezbx-${tag}-${goos}-${goarch}.tar.gz" "${bin}" README.md LICENSE NOTICE ezbx.toml.example
             fi
           done
 
@@ -82,17 +91,18 @@ jobs:
           set -eu
           (cd dist && sha256sum --check checksums.txt)
           unpacked="$(mktemp -d)"
-          tar -xzf "dist/ezbx-${GITHUB_REF_NAME}-linux-amd64.tar.gz" -C "${unpacked}"
+          tar -xzf "dist/ezbx-${RELEASE_TAG}-linux-amd64.tar.gz" -C "${unpacked}"
           cd "${unpacked}"
-          ./ezbx version --json | jq -e --arg version "${GITHUB_REF_NAME#v}" \
+          ./ezbx version --json | jq -e --arg version "${RELEASE_TAG#v}" \
             '.ok and .version == $version and .contractVersion == 1 and .platform == "linux/amd64" and (.features | index("board-route") != null)'
           python3 "${GITHUB_WORKSPACE}/scripts/test-runtime-events.py" --ezbx ./ezbx --harness pi
       - name: Publish GitHub release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
-          tag="${GITHUB_REF_NAME}"
+          tag="${RELEASE_TAG}"
           notes_file="$(mktemp)"
           cat <<EOF > "${notes_file}"
           ezbx ${tag}.

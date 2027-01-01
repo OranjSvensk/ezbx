@@ -529,7 +529,7 @@ func inspectBox(ctx context.Context, r *box.Runner, t target, probeVersions bool
 	if err != nil {
 		return boxInspectReport{}, err
 	}
-	usedByOthers, err := imagesUsedByOthers(ctx, n, t.name)
+	usedByOthers, err := imagesUsedByOthers(ctx, r, n, t.name)
 	if err != nil {
 		return boxInspectReport{}, err
 	}

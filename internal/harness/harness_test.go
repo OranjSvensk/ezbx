@@ -28,6 +28,32 @@ func TestEmbeddedManifestsLoad(t *testing.T) {
 	}
 }
 
+func TestClaudePrivacyDefaults(t *testing.T) {
+	list, err := LoadFS(harnesses.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range list {
+		if m.ID != "claude" {
+			continue
+		}
+		account, err := m.WithAccount()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for mode, env := range map[string]map[string]string{"local": m.Env, "account": account.Env} {
+			for _, key := range []string{"DISABLE_TELEMETRY", "DISABLE_ERROR_REPORTING", "DISABLE_AUTOUPDATER",
+				"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL"} {
+				if env[key] != "1" {
+					t.Errorf("Claude %s: missing %s", mode, key)
+				}
+			}
+		}
+		return
+	}
+	t.Fatal("missing Claude manifest")
+}
+
 func TestRenderAllEmbeddedHarnesses(t *testing.T) {
 	list, err := LoadFS(harnesses.FS)
 	if err != nil {
