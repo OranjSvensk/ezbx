@@ -193,6 +193,8 @@ Contributions are welcome. For anything beyond a small fix, please open an issue
 
 To report a security problem, see [SECURITY.md](SECURITY.md).
 
+For information about local data storage, credentials, network requests and third-party integrations, see the [Privacy Policy](PRIVACY.md).
+
 ## License
 
 [Apache License 2.0](LICENSE). Copyright (c) 2026 Ryan Ven (OranjSvensk https://github.com/OranjSvensk).
