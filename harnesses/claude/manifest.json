@@ -20,6 +20,8 @@
   "env": {
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     "DISABLE_AUTOUPDATER": "1",
+    "DISABLE_ERROR_REPORTING": "1",
+    "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL": "1",
     "DISABLE_TELEMETRY": "1"
   },
 
@@ -69,7 +71,10 @@
   "account": {
     "env": {
       "CLAUDE_CONFIG_DIR": "/home/agent/.claude-account",
+      "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
       "DISABLE_AUTOUPDATER": "1",
+      "DISABLE_ERROR_REPORTING": "1",
+      "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL": "1",
       "DISABLE_TELEMETRY": "1"
     },
     "domains": ["api.anthropic.com", "claude.ai", "platform.claude.com"]

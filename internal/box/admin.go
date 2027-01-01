@@ -78,9 +78,40 @@ func (r *Runner) Exists(ctx context.Context, kind, name string) (bool, error) {
 	return true, nil
 }
 
+// ExistsForBox reports whether a container, network or volume with this exact
+// name exists and belongs specifically to boxName (both ezbx.managed=true and
+// ezbx.box=boxName). It refuses any unmanaged or differently-owned resource.
+func (r *Runner) ExistsForBox(ctx context.Context, kind, name, boxName string) (bool, error) {
+	f, err := r.LookupOwned(ctx, kind, name)
+	if err != nil || !f.Exists {
+		return false, err
+	}
+	if !f.Managed {
+		return false, fmt.Errorf("a %s named %s exists, but ezbx didn't create it, so ezbx won't touch it", kind, name)
+	}
+	if f.BoxLabel != boxName {
+		return false, fmt.Errorf("a %s named %s belongs to box %q, not %q, so ezbx won't touch it", kind, name, f.BoxLabel, boxName)
+	}
+	return true, nil
+}
+
 // RemoveVolume removes the box's home volume, if it is ezbx's.
 func (r *Runner) RemoveVolume(ctx context.Context, name string) (bool, error) {
 	ok, err := r.Exists(ctx, "volume", name)
+	if err != nil || !ok {
+		return false, err
+	}
+	if _, err := r.run(ctx, "volume", "rm", name); err != nil {
+		return false, fmt.Errorf("removing the volume %s: %w", name, err)
+	}
+	r.say("removed volume %s", name)
+	return true, nil
+}
+
+// RemoveVolumeForBox removes a box's home volume only when both ezbx.managed=true
+// and ezbx.box=boxName match.
+func (r *Runner) RemoveVolumeForBox(ctx context.Context, name, boxName string) (bool, error) {
+	ok, err := r.ExistsForBox(ctx, "volume", name, boxName)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -99,6 +130,9 @@ func HomeVolumeArgs(box string) []string {
 // LocalImage is an ezbx image on this computer.
 type LocalImage struct {
 	ID, Name, Size string // Name is repository:tag, or <none>:<none>
+	Kind           string // gateway | box (optional, from DetailedImages)
+	Harnesses      string // comma-separated harness IDs (optional)
+	Inputs         string // full input hash label (optional)
 }
 
 // Images lists every image labelled ezbx.managed, with its size.
@@ -112,6 +146,47 @@ func (r *Runner) Images(ctx context.Context) ([]LocalImage, error) {
 		f := strings.Split(strings.TrimSpace(line), "|")
 		if len(f) == 3 && f[0] != "" {
 			list = append(list, LocalImage{ID: f[0], Name: f[1], Size: f[2]})
+		}
+	}
+	return list, nil
+}
+
+// DetailedImages lists every ezbx-managed image with its metadata labels.
+// Docker's image ls formatter has no .Label helper, so labels are read via image inspect.
+func (r *Runner) DetailedImages(ctx context.Context) ([]LocalImage, error) {
+	list, err := r.Images(ctx)
+	if err != nil || len(list) == 0 {
+		return list, err
+	}
+	ids := make([]string, 0, len(list))
+	byID := make(map[string]int, len(list))
+	for i, img := range list {
+		ids = append(ids, img.ID)
+		byID[img.ID] = i
+	}
+	args := append([]string{"image", "inspect", "--format", `{{.Id}}|{{index .Config.Labels "ezbx.image"}}|{{index .Config.Labels "ezbx.harnesses"}}|{{index .Config.Labels "ezbx.inputs"}}`}, ids...)
+	out, err := r.run(ctx, args...)
+	if err != nil {
+		return list, nil
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		f := strings.SplitN(strings.TrimSpace(line), "|", 4)
+		if len(f) != 4 || f[0] == "" {
+			continue
+		}
+		shortID := strings.TrimPrefix(f[0], "sha256:")
+		for id, idx := range byID {
+			if id == f[0] || strings.HasPrefix(shortID, id) {
+				clean := func(v string) string {
+					if v == "<no value>" {
+						return ""
+					}
+					return v
+				}
+				list[idx].Kind = clean(f[1])
+				list[idx].Harnesses = clean(f[2])
+				list[idx].Inputs = clean(f[3])
+			}
 		}
 	}
 	return list, nil

@@ -93,6 +93,7 @@ func runBuild(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	cfgFlag := fs.String("config", "", "config file; its tools setting decides what goes into the box image")
 	prune := fs.Bool("prune", false, "then remove ezbx's older images, keeping the current ones and the ones before them")
+	rebuild := fs.Bool("rebuild", false, "rebuild images from scratch without Docker layer cache")
 	boxFlag := fs.String("box", "", "build only this box's image (default: every box in ezbx.toml)")
 	yes := fs.Bool("yes", false, "with --prune, remove without asking")
 	words, _, err := parseInterleaved(fs, args)
@@ -100,7 +101,7 @@ func runBuild(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if len(words) != 0 {
-		fmt.Fprintln(stderr, "Usage: ezbx build [--box NAME] [--config FILE] [--prune [--yes]]")
+		fmt.Fprintln(stderr, "Usage: ezbx build [--box NAME] [--config FILE] [--rebuild] [--prune [--yes]]")
 		return 2
 	}
 	dirs, err := paths.Default()
@@ -131,7 +132,11 @@ func runBuild(args []string, stdout, stderr io.Writer) int {
 	if err := r.CheckDocker(ctx); err != nil {
 		return report(stderr, err)
 	}
-	if err := buildImages(ctx, dirs, stdout, build...); err != nil {
+	if *rebuild {
+		if err := rebuildImages(ctx, dirs, stdout, build...); err != nil {
+			return report(stderr, err)
+		}
+	} else if err := buildImages(ctx, dirs, stdout, build...); err != nil {
 		return report(stderr, err)
 	}
 	if *prune {

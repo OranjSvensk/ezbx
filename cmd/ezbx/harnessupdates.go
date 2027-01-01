@@ -78,6 +78,13 @@ func checkHarnessUpdate(ctx context.Context, client registryGetter, m harness.Ma
 	row := harnessUpdate{ID: m.ID, Package: m.Install.Package, Pinned: m.Install.Version, Status: "unavailable"}
 	target := ""
 	switch m.Install.Type {
+	case "binary":
+		if m.ID != "agy" {
+			row.Status = "unsupported"
+			return row
+		}
+		row.Registry = "google"
+		target = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json"
 	case "npm":
 		row.Registry = "npm"
 		if npmRegistryName.MatchString(row.Package) {
@@ -124,6 +131,7 @@ func checkHarnessUpdate(ctx context.Context, client registryGetter, m harness.Ma
 		return row
 	}
 	var metadata struct {
+		Version    string `json:"version"`
 		Tag        string `json:"tag_name"`
 		Draft      bool   `json:"draft"`
 		Prerelease bool   `json:"prerelease"`
@@ -141,6 +149,9 @@ func checkHarnessUpdate(ctx context.Context, client registryGetter, m harness.Ma
 		return row
 	}
 	latest := metadata.Latest
+	if row.Registry == "google" {
+		latest = metadata.Version
+	}
 	if row.Registry == "github" {
 		if metadata.Draft || metadata.Prerelease || !strings.HasPrefix(metadata.Tag, "v") {
 			row.Detail = "GitHub did not return a stable release tag."
@@ -187,6 +198,7 @@ var pythonRegistrySeparators = regexp.MustCompile(`[-_.]+`)
 func runHarnessUpdates(args []string, stdout, stderr io.Writer, client registryGetter) int {
 	fs := flag.NewFlagSet("harness updates", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	offline := fs.Bool("offline", false, "list bundled versions without contacting registries")
 	jsonOut := fs.Bool("json", false, "print registry comparison as JSON")
 	ids, rest, err := parseInterleaved(fs, args)
 	if err != nil {
@@ -219,6 +231,10 @@ func runHarnessUpdates(args []string, stdout, stderr io.Writer, client registryG
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			if *offline {
+				rows[i] = harnessUpdate{ID: m.ID, Package: m.Install.Package, Pinned: m.Install.Version, Status: "bundled"}
+				return
+			}
 			rows[i] = checkHarnessUpdate(ctx, client, m)
 		}()
 	}

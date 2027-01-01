@@ -8,6 +8,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"flag"
 	"fmt"
@@ -145,8 +146,8 @@ func adminShellOpen(name string, running bool) string {
 
 // imagesUsedByOthers lists the images (by name and by ID) that containers
 // other than this box's own use.
-func imagesUsedByOthers(ctx context.Context, n box.Names, name string) (map[string]bool, error) {
-	out, err := dockerIn(ctx, nil, "container", "ls", "--all", "--format", "{{.Names}}|{{.Image}}")
+func imagesUsedByOthers(ctx context.Context, r *box.Runner, n box.Names, name string) (map[string]bool, error) {
+	out, err := r.Docker(ctx, nil, "container", "ls", "--all", "--format", "{{.Names}}|{{.Image}}")
 	if err != nil {
 		return nil, fmt.Errorf("listing containers: %w", err)
 	}
@@ -207,10 +208,101 @@ func stateDirFor(t target) (string, error) {
 	return dir, nil
 }
 
-// runDestroy removes everything ezbx made for a box, never the workspace.
+// stateBinding includes exact file contents and empty directories. DownReviewed
+// clears the three transient runtime records, so only durable entries participate
+// in the second check immediately before removing the folder.
+func stateBinding(dir string) (string, error) {
+	root, err := os.Lstat(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !root.IsDir() || root.Mode()&os.ModeSymlink != 0 {
+		return "", fmt.Errorf("unexpected state folder: %s", dir)
+	}
+	h := sha256.New()
+	err = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path == box.KeyFileIn(dir) || path == box.MasksFileIn(dir) || path == filepath.Join(dir, "board-key") {
+			if !entry.Type().IsRegular() {
+				return fmt.Errorf("unexpected runtime record: %s", path)
+			}
+			return nil
+		}
+		fmt.Fprintf(h, "%q:%d:", path, entry.Type())
+		switch {
+		case entry.IsDir():
+			return nil
+		case entry.Type()&os.ModeSymlink != 0:
+			target, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(h, "%q", target)
+			return nil
+		case entry.Type().IsRegular():
+			f, err := os.Open(path)
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			sum := sha256.New()
+			if _, err := io.Copy(sum, f); err != nil {
+				return err
+			}
+			h.Write(sum.Sum(nil))
+			return nil
+		default:
+			return fmt.Errorf("unexpected state entry: %s", path)
+		}
+	})
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
+// Bind unattended cleanup to a reviewed resource list, independent of Docker listing order.
+func removalID(name string, items []string) string {
+	ordered := append([]string(nil), items...)
+	sort.Strings(ordered)
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%q:%q", name, ordered))))
+}
+
+func destroyScope(alsoConfig, allImages, keep, homeOnly, builds bool) string {
+	switch {
+	case homeOnly:
+		return "home-only"
+	case builds:
+		return "builds-only"
+	case alsoConfig && keep:
+		return "remove-config-keep-images"
+	case alsoConfig && allImages:
+		return "remove-config-with-images"
+	case alsoConfig:
+		return "remove-config"
+	case allImages:
+		return "full-with-images"
+	case keep:
+		return "full-keep-images"
+	default:
+		return "full"
+	}
+}
+
 func runDestroy(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("destroy", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	plan := fs.Bool("plan", false, "preview the exact removal set without changing anything")
+	expected := fs.String("plan-id", "", "refuse if the preview changed")
+	containersOnly := fs.Bool("containers-only", false, "remove only containers and networks")
+	keep := fs.Bool("keep-images", false, "leave all images intact")
+	homeOnly := fs.Bool("home-only", false, "remove only the stopped box home volume")
+	builds := fs.Bool("builds-only", false, "remove only eligible box images")
 	cfgFlag := fs.String("config", "", "config file")
 	boxFlag := fs.String("box", "", "box name")
 	alsoConfig := fs.Bool("remove-config", false, "also remove the box from ezbx.toml (the whole file, and ezbx.toml.previous, when it is the only box)")
@@ -235,7 +327,10 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	if len(words) != 0 {
 		return refuse(usageError("Usage: ezbx destroy [--box NAME] [--remove-config] [--images] [--yes] [--json]"))
 	}
-	if *asJSON && !*yes {
+	if (*containersOnly && (*homeOnly || *builds || *alsoConfig || *allImages || *keep)) || (*plan && *yes) || (*expected != "" && !*yes) || (*keep && (*allImages || *builds)) || (*homeOnly && (*allImages || *builds)) || (*alsoConfig && (*homeOnly || *builds)) || (*allImages && *builds) {
+		return refuse(usageError("incompatible cleanup options"))
+	}
+	if *asJSON && !*yes && !*plan {
 		return refuse(usageError("ezbx destroy --json needs --yes: it can't ask for the box name"))
 	}
 	t, err := resolveBox(*cfgFlag, *boxFlag)
@@ -257,32 +352,87 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return refuse(err)
 	}
-	if len(busyNow) > 0 && *yes {
+	if len(busyNow) > 0 && (*yes || *homeOnly || *builds) {
 		return refuse(fmt.Errorf("something is running in box %q (%s). End it first, or run ezbx destroy without --yes to be asked", t.name, strings.Join(busyNow, "; ")))
 	}
 
 	// What exists, to show before anything is removed.
 	n := box.NamesFor(t.name)
+	scope := destroyScope(*alsoConfig, *allImages, *keep, *homeOnly, *builds)
 	var list []string
+	if *containersOnly {
+		scope = "containers-only"
+	}
+	var bindItems []string
+	ids := map[string]string{}
+	categories := map[string]any{
+		"containers": []string{},
+		"networks":   []string{},
+		"volumes":    []string{},
+		"images":     []map[string]any{},
+		"state":      []string{},
+		"config":     []string{},
+	}
+	containersCat := []string{}
+	networksCat := []string{}
+	volumesCat := []string{}
+	imagesCat := []map[string]any{}
+	stateCat := []string{}
+	configCat := []string{}
 	for _, item := range []struct{ kind, name, what string }{
 		{"container", n.Box, "the box"}, {"container", n.Gateway, "the gateway"}, {"container", box.AdminName(t.name), "an open admin shell"},
 		{"network", n.Inside, "the inside network"}, {"network", n.Outside, "the outside network"},
 		{"volume", n.Home, "the agent's home (harness settings, sessions, history)"},
 	} {
-		ok, err := r.Exists(ctx, item.kind, item.name)
+		ok, err := r.ExistsForBox(ctx, item.kind, item.name, t.name)
 		if err != nil {
 			return refuse(err)
 		}
-		if ok {
-			list = append(list, fmt.Sprintf("%-9s %s: %s", item.kind, item.name, item.what))
+		if ok && (*homeOnly || *builds) && item.kind == "container" {
+			return refuse(fmt.Errorf("stop box %q before selective cleanup", t.name))
+		}
+		if ok && !(*containersOnly && item.kind == "volume") && !*builds && (!*homeOnly || item.kind == "volume") {
+			entry := fmt.Sprintf("%-9s %s: %s", item.kind, item.name, item.what)
+			list = append(list, entry)
+			format := "{{.Id}}"
+			if item.kind == "volume" {
+				format = "{{.CreatedAt}}"
+			}
+			identity, err := dockerIn(ctx, nil, item.kind, "inspect", "--format", format, item.name)
+			id := strings.TrimSpace(string(identity))
+			if err != nil || id == "" || id == "<no value>" {
+				return refuse(fmt.Errorf("cannot verify %s identity", item.name))
+			}
+			ids[item.name] = id
+			bindItems = append(bindItems, entry+"@"+id)
+			switch item.kind {
+			case "container":
+				containersCat = append(containersCat, item.name)
+			case "network":
+				networksCat = append(networksCat, item.name)
+			case "volume":
+				volumesCat = append(volumesCat, item.name)
+			}
 		}
 	}
-	if st, err := os.Stat(stateDir); err == nil && st.IsDir() {
+	var stateBytes int64
+	var reviewedState string
+	if !*homeOnly && !*builds && !*containersOnly {
+		reviewedState, err = stateBinding(stateDir)
+		if err != nil {
+			return refuse(err)
+		}
+	}
+	if reviewedState != "" {
 		size, files := dirSize(stateDir)
+		stateBytes = size
 		snaps := countGlob(filepath.Join(stateDir, "snapshots", "snaps", "*.json"))
 		backups := countGlob(filepath.Join(stateDir, "backups", "*"))
-		list = append(list, fmt.Sprintf("%-9s %s: %d files, %s, with %d snapshot(s) (the workspace's undo history) and %d backup(s)",
-			"folder", stateDir, files, snapshot.Bytes(size), snaps, backups))
+		entry := fmt.Sprintf("%-9s %s: %d files, %s, with %d snapshot(s) (the workspace's undo history) and %d backup(s)",
+			"folder", stateDir, files, snapshot.Bytes(size), snaps, backups)
+		list = append(list, entry)
+		bindItems = append(bindItems, entry+"@"+reviewedState)
+		stateCat = append(stateCat, entry)
 	}
 	imgs, err := r.Images(ctx)
 	if err != nil {
@@ -290,18 +440,37 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	}
 	// Only this box's images go, unless --images: another box in ezbx.toml
 	// may need the same ones, and any that a container uses are kept.
-	usedByOthers, err := imagesUsedByOthers(ctx, n, t.name)
+	usedByOthers, err := imagesUsedByOthers(ctx, r, n, t.name)
 	if err != nil {
 		return refuse(err)
 	}
 	own, others := imageOwners(t.cfg, t.name)
 	removeImgs, keptImages := destroyImages(imgs, usedByOthers, own, others, *allImages)
+	if *keep || *homeOnly || *containersOnly {
+		reason := "kept by --keep-images"
+		if *containersOnly {
+			reason = "kept by --containers-only"
+		}
+		if *homeOnly {
+			reason = "kept by --home-only"
+		}
+		for _, img := range removeImgs {
+			keptImages = append(keptImages, keptImage{img.Name, reason})
+		}
+		removeImgs = nil
+	}
 	for _, img := range removeImgs {
-		list = append(list, fmt.Sprintf("%-9s %s (%s)", "image", img.Name, img.Size))
+		entry := fmt.Sprintf("%-9s %s (%s)", "image", img.Name, img.Size)
+		list = append(list, entry)
+		bindItems = append(bindItems, fmt.Sprintf("%s@%s", entry, img.ID))
+		imagesCat = append(imagesCat, map[string]any{"name": img.Name, "id": img.ID, "size": img.Size})
 	}
 	record := images.RecordFile(t.dirs.Config)
 	if _, err := os.Stat(record); err == nil && *allImages {
-		list = append(list, fmt.Sprintf("%-9s %s", "file", record))
+		entry := fmt.Sprintf("%-9s %s", "file", record)
+		list = append(list, entry)
+		bindItems = append(bindItems, entry)
+		stateCat = append(stateCat, entry)
 	}
 	// --remove-config takes only this box's section when other boxes stay.
 	var cfgFiles []string
@@ -311,19 +480,64 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case *alsoConfig && keepOthers && t.box() != nil:
-		list = append(list, fmt.Sprintf("%-9s [box.%s] in %s (the other boxes stay; the old file is kept as .previous)", "setting", t.name, cfgFile))
+		entry := fmt.Sprintf("%-9s [box.%s] in %s (the other boxes stay; the old file is kept as .previous)", "setting", t.name, cfgFile)
+		list = append(list, entry)
+		bindItems = append(bindItems, entry)
+		configCat = append(configCat, entry)
 	case *alsoConfig && !keepOthers:
 		for _, f := range []string{cfgFile, cfgFile + ".previous"} {
 			if _, err := os.Stat(f); err == nil {
 				cfgFiles = append(cfgFiles, f)
-				list = append(list, fmt.Sprintf("%-9s %s", "file", f))
+				entry := fmt.Sprintf("%-9s %s", "file", f)
+				list = append(list, entry)
+				bindItems = append(bindItems, entry)
+				configCat = append(configCat, entry)
 			}
 		}
+	}
+	categories["containers"] = containersCat
+	categories["networks"] = networksCat
+	categories["volumes"] = volumesCat
+	categories["images"] = imagesCat
+	categories["state"] = stateCat
+	categories["config"] = configCat
+	beforeSummary := map[string]any{
+		"itemCount":  len(list),
+		"containers": len(containersCat),
+		"networks":   len(networksCat),
+		"volumes":    len(volumesCat),
+		"images":     len(imagesCat),
+		"stateBytes": stateBytes,
+		"stateSize":  snapshot.Bytes(stateBytes),
+	}
+	if *alsoConfig {
+		for _, path := range []string{cfgFile, cfgFile + ".previous"} {
+			data, err := os.ReadFile(path)
+			if err == nil {
+				bindItems = append(bindItems, fmt.Sprintf("%s@%x", path, sha256.Sum256(data)))
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return refuse(err)
+			}
+		}
+	}
+	planID := removalID(t.name+"|"+scope, bindItems)
+	if *expected != "" && *expected != planID {
+		return refuse(fmt.Errorf("cleanup changed; preview again"))
+	}
+	if *plan && *asJSON {
+		return writeResult(stdout, t.name, map[string]any{
+			"items": append([]string{}, list...), "planId": planID, "scope": scope,
+			"categories": categories, "busy": busyNow, "kept": keptText(keptImages),
+			"before": beforeSummary,
+		}, nil)
 	}
 	if len(list) == 0 {
 		fmt.Fprintf(out, "ezbx has nothing for box %q on this computer. Nothing to remove.\n", t.name)
 		if *asJSON {
-			return writeResult(stdout, t.name, map[string]any{"removed": []string{}, "kept": keptText(keptImages)}, nil)
+			return writeResult(stdout, t.name, map[string]any{
+				"removed": []string{}, "kept": keptText(keptImages), "scope": scope,
+				"before": beforeSummary, "after": beforeSummary,
+			}, nil)
 		}
 		return 0
 	}
@@ -354,6 +568,10 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	if len(busyNow) > 0 {
 		fmt.Fprintf(out, "Running now, and ended by this: %s\n", strings.Join(busyNow, "; "))
 	}
+	if *plan {
+		fmt.Fprintln(out, "Preview only. No changes made.")
+		return 0
+	}
 	if !*yes {
 		fmt.Fprintln(out, "\nThis can't be undone.")
 		p := &setup.Prompter{In: bufio.NewReader(stdin), Out: out}
@@ -374,35 +592,62 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	}
 	removed := []string{}
 	did := func(prefix string) { markRemoved(list, &removed, prefix) }
-	if ok, _ := r.Exists(ctx, "container", box.AdminName(t.name)); ok {
-		if _, err := dockerIn(ctx, nil, "container", "rm", "--force", box.AdminName(t.name)); err != nil {
-			fail(err)
-		} else {
-			did(fmt.Sprintf("%-9s %s", "container", box.AdminName(t.name)))
+	if !*builds && !*homeOnly {
+		if ok, err := r.ExistsForBox(ctx, "container", box.AdminName(t.name), t.name); err != nil {
+			return refuse(err)
+		} else if ok {
+			id := ids[box.AdminName(t.name)]
+			if id == "" {
+				return refuse(errors.New("admin shell changed; preview again"))
+			}
+			if _, err := dockerIn(ctx, nil, "container", "rm", "--force", id); err != nil {
+				return refuse(err)
+			} else {
+				did(fmt.Sprintf("%-9s %s", "container", box.AdminName(t.name)))
+			}
+		}
+		var downOut bytes.Buffer
+		downRunner := *r
+		downRunner.Out = io.MultiWriter(out, &downOut)
+		if err := downRunner.DownReviewed(ctx, t.name, t.dirs.Box(t.name), ids); err != nil {
+			return refuse(err)
+		}
+		for _, prefix := range downRemovedPrefixes(downOut.String()) {
+			did(prefix)
 		}
 	}
-	var downOut bytes.Buffer
-	downRunner := *r
-	downRunner.Out = io.MultiWriter(out, &downOut)
-	if err := downRunner.Down(ctx, t.name, t.dirs.Box(t.name)); err != nil {
-		fail(err)
-	}
-	for _, prefix := range downRemovedPrefixes(downOut.String()) {
-		did(prefix)
-	}
-	if had, err := r.RemoveVolume(ctx, n.Home); err != nil {
-		fail(err)
-	} else if had {
-		did(fmt.Sprintf("%-9s %s", "volume", n.Home))
+	if created := ids[n.Home]; created != "" {
+		current, err := dockerIn(ctx, nil, "volume", "inspect", "--format", "{{.CreatedAt}}", n.Home)
+		if err != nil || strings.TrimSpace(string(current)) != created {
+			return refuse(errors.New("volume changed; preview again"))
+		}
+		if had, err := r.RemoveVolumeForBox(ctx, n.Home, t.name); err != nil {
+			fail(err)
+		} else if had {
+			did(fmt.Sprintf("%-9s %s", "volume", n.Home))
+		}
 	}
 	for _, img := range removeImgs {
+		if !strings.Contains(img.Name, "<none>") {
+			actual, err := dockerIn(ctx, nil, "image", "inspect", "--format", "{{.Id}}", img.Name)
+			if err != nil || !strings.HasPrefix(strings.TrimPrefix(strings.TrimSpace(string(actual)), "sha256:"), img.ID) {
+				return refuse(errors.New("image changed; preview again"))
+			}
+		}
 		if err := r.RemoveImage(ctx, img); err != nil {
 			fail(err)
 		} else {
 			did(fmt.Sprintf("%-9s %s", "image", img.Name))
 		}
 	}
-	if _, err := os.Stat(stateDir); err == nil {
+	if reviewedState != "" {
+		current, err := stateBinding(stateDir)
+		if err != nil {
+			return refuse(err)
+		}
+		if current != reviewedState {
+			return refuse(errors.New("box state changed during cleanup; remaining files kept, preview again"))
+		}
 		if err := os.RemoveAll(stateDir); err != nil {
 			fail(err)
 		} else {
@@ -430,17 +675,56 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(out, "removed file", f)
 		}
 	}
-	if failed == 0 {
+	if failed == 0 && !*builds && !*homeOnly && !*containersOnly {
 		recordEvent(t, "box.destroyed", map[string]any{}, 0, stderr)
 	}
 	if *asJSON {
+		afterContainers, afterNetworks, afterVolumes := 0, 0, 0
+		for _, item := range []struct{ kind, name string }{
+			{"container", n.Box}, {"container", n.Gateway}, {"container", box.AdminName(t.name)},
+			{"network", n.Inside}, {"network", n.Outside}, {"volume", n.Home},
+		} {
+			if ok, _ := r.ExistsForBox(ctx, item.kind, item.name, t.name); ok {
+				switch item.kind {
+				case "container":
+					afterContainers++
+				case "network":
+					afterNetworks++
+				case "volume":
+					afterVolumes++
+				}
+			}
+		}
+		var afterStateBytes int64
+		if st, err := os.Stat(stateDir); err == nil && st.IsDir() {
+			afterStateBytes, _ = dirSize(stateDir)
+		}
+		afterImages := 0
+		if imgsAfter, err := r.Images(ctx); err == nil {
+			remAfter, _ := destroyImages(imgsAfter, usedByOthers, own, others, *allImages)
+			if *keep || *homeOnly || *containersOnly {
+				remAfter = nil
+			}
+			afterImages = len(remAfter)
+		}
+		afterSummary := map[string]any{
+			"containers": afterContainers,
+			"networks":   afterNetworks,
+			"volumes":    afterVolumes,
+			"images":     afterImages,
+			"stateBytes": afterStateBytes,
+			"stateSize":  snapshot.Bytes(afterStateBytes),
+		}
 		var err error
 		reported := list
 		if failed > 0 {
 			err = fmt.Errorf("%d item(s) weren't removed; the list is on stderr", failed)
 			reported = removed
 		}
-		return writeResultData(stdout, t.name, map[string]any{"removed": reported, "kept": keptText(keptImages)}, err)
+		return writeResultData(stdout, t.name, map[string]any{
+			"removed": reported, "kept": keptText(keptImages), "scope": scope,
+			"failed": failed, "before": beforeSummary, "after": afterSummary,
+		}, err)
 	}
 	if failed > 0 {
 		return 1

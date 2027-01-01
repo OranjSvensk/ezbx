@@ -111,7 +111,7 @@ func TestImages(t *testing.T) {
 		return nil, nil
 	}}
 	imgs, err := r.Images(context.Background())
-	if err != nil || len(imgs) != 2 || imgs[0] != (LocalImage{"aaa", "ezbx-box:7a60", "726MB"}) {
+	if err != nil || len(imgs) != 2 || imgs[0] != (LocalImage{ID: "aaa", Name: "ezbx-box:7a60", Size: "726MB"}) {
 		t.Fatalf("%v %v", imgs, err)
 	}
 	if !strings.Contains(calls[0], "--filter label=ezbx.managed=true") {
