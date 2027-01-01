@@ -8,6 +8,7 @@ package main
 // effect after ezbx build, ezbx down and ezbx up.
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -18,14 +19,15 @@ import (
 	"time"
 
 	"github.com/OranjSvensk/ezbx/v2/harnesses"
+	"github.com/OranjSvensk/ezbx/v2/internal/box"
 	"github.com/OranjSvensk/ezbx/v2/internal/harness"
 	"github.com/OranjSvensk/ezbx/v2/internal/setup"
 )
 
 const harnessUsage = `Usage:
   ezbx harness list [--box NAME] [--json]   the verified harnesses, and which the box has
-  ezbx harness update --box NAME            build with the pins in this ezbx release, without restarting
-  ezbx harness updates [ID...] [--json]     compare verified pins with stable registry releases
+  ezbx harness update --box NAME [--config FILE] [--rebuild] [--json]  build with bundled pins, without restarting
+  ezbx harness updates [ID...] [--offline] [--json]                    compare verified pins with stable releases
   ezbx harness add ID... [--box NAME]        add harnesses to the box in ezbx.toml
   ezbx harness remove ID... [--box NAME]     take harnesses out (at least one stays)
 Then: ezbx build --box NAME, ezbx down and ezbx up.`
@@ -98,17 +100,60 @@ func runHarness(args []string, stdout, stderr io.Writer) int {
 	if verb == "update" {
 		fs := flag.NewFlagSet("harness update", flag.ContinueOnError)
 		fs.SetOutput(stderr)
-		box := fs.String("box", "", "box to update")
+		boxFlag := fs.String("box", "", "box to update")
 		configFile := fs.String("config", "", "config file")
-		if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 || strings.TrimSpace(*box) == "" {
-			fmt.Fprintln(stderr, "Usage: ezbx harness update --box NAME [--config FILE]")
+		rebuild := fs.Bool("rebuild", false, "rebuild images from scratch without Docker layer cache")
+		asJSON := fs.Bool("json", false, "print one JSON result; build output goes to stderr")
+		if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 || strings.TrimSpace(*boxFlag) == "" {
+			errMsg := usageError("Usage: ezbx harness update --box NAME [--config FILE] [--rebuild] [--json]")
+			if *asJSON {
+				return writeResult(stdout, *boxFlag, nil, errMsg)
+			}
+			fmt.Fprintln(stderr, errMsg)
 			return 2
 		}
-		buildArgs := []string{"--box=" + *box}
+		buildArgs := []string{"--box=" + *boxFlag}
 		if *configFile != "" {
 			buildArgs = append(buildArgs, "--config="+*configFile)
 		}
-		code := runBuild(buildArgs, stdout, stderr)
+		if *rebuild {
+			buildArgs = append(buildArgs, "--rebuild")
+		}
+		buildOut := stdout
+		if *asJSON {
+			buildOut = stderr
+		}
+		code := runBuild(buildArgs, buildOut, stderr)
+		if *asJSON {
+			if code != 0 {
+				return writeResult(stdout, *boxFlag, nil, fmt.Errorf("failed to prepare harness update for box %q", *boxFlag))
+			}
+			t, err := resolveBox(*configFile, *boxFlag)
+			if err != nil {
+				return writeResult(stdout, *boxFlag, nil, err)
+			}
+			b, err := t.needBox()
+			if err != nil {
+				return writeResult(stdout, *boxFlag, nil, err)
+			}
+			known, _ := verifiedHarnesses()
+			pins := map[string]string{}
+			for _, id := range b.Harnesses {
+				if m, ok := harness.Find(known, id); ok {
+					pins[id] = m.Install.Version
+				}
+			}
+			restartRequired := false
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if st, err := statusOf(ctx, &box.Runner{Docker: dockerIn}, t); err == nil && st.State != "stopped" && st.State != "missing" {
+				restartRequired = true
+			}
+			return writeResult(stdout, *boxFlag, map[string]any{
+				"prepared": true, "rebuild": *rebuild, "harnesses": b.Harnesses,
+				"pins": pins, "restartRequired": restartRequired,
+			}, nil)
+		}
 		if code == 0 {
 			fmt.Fprintln(stdout, "Prepared the harness pins bundled with this ezbx version. Restart the box with ezbx down and ezbx up when ready.")
 		}

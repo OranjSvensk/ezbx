@@ -44,6 +44,8 @@ Usage:
   ezbx version [--json]
   ezbx status [--box NAME] [--config FILE] [--json]
   ezbx config show [--config FILE] [--json]
+  ezbx box list [--config FILE] [--json]
+  ezbx box inspect [--box NAME] [--config FILE] [--versions] [--json]
   ezbx box update [--box NAME] [--config FILE] [--network MODE] [--allow HOST]...
                   [--harness LIST] [--tools LIST] [--memory 8g] [--cpus N] [--pids N]
                   [--readonly FOLDER]... [--board-url URL (--board-key-env NAME | --board-key-file FILE) | --clear-board]
@@ -59,7 +61,7 @@ Usage:
               [--readonly FOLDER]... [--harness LIST] [--tools LIST]
               [--profile NAME] [--memory 8g] [--board-url URL (--board-key-env NAME | --board-key-file FILE)]
               [--config FILE] [--json]
-  ezbx build [--box NAME] [--config FILE] [--prune [--yes]]
+  ezbx build [--box NAME] [--config FILE] [--rebuild] [--prune [--yes]]
   ezbx up [--box NAME] [--config FILE] [--no-doctor]
   ezbx down [--box NAME] [--config FILE]
   ezbx start [--box NAME] [--doctor] [--json] | ezbx stop [--box NAME] [--json]
@@ -71,7 +73,8 @@ Usage:
   ezbx rewind [ID] [--yes]
   ezbx admin shell [--net] [--box NAME] [-- COMMAND...]
   ezbx reset [--rebuild] [--restore ID] [--yes] [--no-doctor] | ezbx reset --list
-  ezbx destroy [--box NAME] [--remove-config] [--images] [--yes] [--json]
+  ezbx destroy [--box NAME] [--remove-config] [--images|--keep-images]
+               [--home-only|--builds-only] [--plan | --yes [--plan-id ID]] [--json]
   ezbx net [airgap|off|allow|on] [--box NAME] [--json]
   ezbx net allow|remove HOST... [--box NAME]
   ezbx engine detect [--json] [--timeout 500ms] [--url ADDRESS]...
@@ -89,8 +92,8 @@ Usage:
   ezbx gateway health [--addr 127.0.0.1:PORT]
   ezbx harness list [--box NAME] [--json] | ezbx harness add|remove ID... [--box NAME]
   ezbx hermes status|start|stop|restart|logs [--box NAME] [--config FILE] [--json]
-  ezbx harness update --box NAME  Prepare bundled harness versions without restarting
-  ezbx harness updates            Check stable releases of verified harnesses (no installs)
+  ezbx harness update --box NAME [--config FILE] [--rebuild] [--json]  Prepare bundled harness versions
+  ezbx harness updates [ID...] [--offline] [--json]                      Check stable releases (no installs)
   ezbx harness render ID --out FOLDER [--url ADDRESS] [--default MODEL]
                      [--context N] [--max-tokens N] [--reasoning]
   ezbx doctor [--config FILE] [--box NAME] [--json]
@@ -194,6 +197,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(args) >= 2 && args[0] == "config" && args[1] == "show" {
 		return runConfigShow(args[2:], stdout, stderr)
+	}
+	if len(args) >= 2 && args[0] == "box" && args[1] == "list" {
+		return runBoxList(args[2:], stdout, stderr)
+	}
+	if len(args) >= 2 && args[0] == "box" && args[1] == "inspect" {
+		return runBoxInspect(args[2:], stdout, stderr)
 	}
 	if len(args) >= 2 && args[0] == "box" && args[1] == "update" {
 		return runBoxUpdate(args[2:], stdout, stderr)

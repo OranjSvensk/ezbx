@@ -62,7 +62,7 @@ See the [setup guide](docs/getting-started.md), [example configuration](ezbx.tom
 | Network | `ezbx net airgap\|off\|allow\|on` switches modes. Use `ezbx net allow HOST` to approve a host. |
 | Read-only folders | Host folders the agent may read at `/readonly/<name>`, with secret files masked ([docs/readonly.md](docs/readonly.md)) |
 | Undo | `ezbx snapshot` / `review` / `rewind`; `ezbx shell` takes a snapshot first ([docs/snapshots.md](docs/snapshots.md)) |
-| For the human | `ezbx admin shell` (a separate root container), `ezbx reset` (with a backup), `ezbx destroy` (never the workspace), `ezbx doctor` including host-side Git hygiene checks ([docs/admin.md](docs/admin.md)) |
+| For the human | `ezbx admin shell` (a separate root container), `ezbx reset` (with a backup), `ezbx destroy` (scoped previews and `--plan-id` revalidation; never the workspace), `ezbx box list` / `inspect` (storage and version inspection), `ezbx doctor` including host-side Git hygiene checks ([docs/admin.md](docs/admin.md)) |
 | Several boxes | `[box.<name>]` sections in one `ezbx.toml`, sharing the model server; `--box NAME` |
 | For other programs | `ezbx version --json`, `create`, `start`, `exec`, `status`, `stop`, `destroy --json`, and `ezbx events --jsonl` for live events and recent replay. ([docs/runtime-contract.md](docs/runtime-contract.md)) |
 | Local MCP board | An optional per-box route through the [gateway](docs/gateway.md) keeps the board key out of the box. |
@@ -154,6 +154,7 @@ Hermes writes one JSON record per line. Look for a `system` record with subtype 
 
 ## Release highlights
 
+- [v2.2.0](docs/releases/v2.2.0.md) adds scoped cleanup previews with `--plan` / `--plan-id`, `ezbx.box` ownership checks, `ezbx box list` / `inspect`, `ezbx build --rebuild`, `ezbx harness update --rebuild --json`, `ezbx harness updates --offline`, and Google Antigravity update discovery.
 - [v2.1.0](docs/releases/v2.1.0.md) adds the Antigravity CLI with your own Google account.
 - [v2.0.0](docs/releases/v2.0.0.md) adds the standalone Wails desktop GUI in [`gui/`](gui/README.md) (system tray, managed board bridge sidecar, Windows Credential Manager board keys, live build logs), Hermes Discord controls, opt-in `discord.py` pinning (`hermes.discord = true`), `hermes-discord` / `mcp-worker` profiles, and host-side Git hygiene checks. The core CLI keeps zero third-party Go dependencies and stays `contractVersion: 1` compatible.
 - [v1.0.2](docs/releases/v1.0.2.md) adds box updates and Hermes streaming. Hermes uses private Python 3.14.11. Its upstream tag is `v1.0.8` and the wheel reports `1.0.6`.

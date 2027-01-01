@@ -41,6 +41,86 @@ func (r *Runner) run(ctx context.Context, args ...string) ([]byte, error) {
 	return r.Docker(ctx, nil, args...)
 }
 
+// foundOwned describes a Docker resource looked up by exact name with its
+// ezbx.managed and ezbx.box labels.
+type foundOwned struct {
+	Exists, Managed bool
+	BoxLabel        string
+}
+
+// LookupOwned finds a container, network or volume by exact name and returns
+// its ezbx.managed and ezbx.box label metadata.
+func (r *Runner) LookupOwned(ctx context.Context, kind, name string) (foundOwned, error) {
+	var args []string
+	switch kind {
+	case "container":
+		args = []string{"container", "ls", "-a", "--filter", "name=" + name, "--format", `{{.Names}}|{{.Label "ezbx.managed"}}|{{.Label "ezbx.box"}}`}
+	case "network", "volume":
+		args = []string{kind, "ls", "--filter", "name=" + name, "--format", `{{.Name}}|{{.Label "ezbx.managed"}}|{{.Label "ezbx.box"}}`}
+	default:
+		return foundOwned{}, errors.New("unknown kind " + kind)
+	}
+	out, err := r.run(ctx, args...)
+	if err != nil {
+		return foundOwned{}, fmt.Errorf("docker %s ls: %w", kind, err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		parts := strings.SplitN(strings.TrimSpace(line), "|", 3)
+		if len(parts) >= 2 && parts[0] == name {
+			boxLabel := ""
+			if len(parts) == 3 {
+				boxLabel = parts[2]
+			}
+			return foundOwned{Exists: true, Managed: parts[1] == "true", BoxLabel: boxLabel}, nil
+		}
+	}
+	return foundOwned{}, nil
+}
+
+// ManagedResource describes one Docker container, network or volume carrying
+// ezbx.managed=true.
+type ManagedResource struct {
+	Kind     string
+	Name     string
+	BoxLabel string
+	Image    string
+	Running  bool
+	Health   string
+	Role     string
+}
+
+// ListManagedResources lists containers, networks and volumes labeled
+// ezbx.managed=true so box listing and inspection reflect real Docker ownership.
+func (r *Runner) ListManagedResources(ctx context.Context) ([]ManagedResource, error) {
+	var outList []ManagedResource
+	if out, err := r.run(ctx, "container", "ls", "-a", "--filter", "label="+ManagedLabel, "--format", `{{.Names}}|{{.Label "ezbx.box"}}|{{.Image}}|{{.State}}|{{.Label "ezbx.role"}}`); err == nil {
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			f := strings.SplitN(strings.TrimSpace(line), "|", 5)
+			if len(f) == 5 && f[0] != "" {
+				outList = append(outList, ManagedResource{
+					Kind: "container", Name: f[0], BoxLabel: f[1], Image: f[2],
+					Running: f[3] == "running", Role: f[4],
+				})
+			}
+		}
+	} else {
+		return nil, fmt.Errorf("listing managed containers: %w", err)
+	}
+	for _, kind := range []string{"network", "volume"} {
+		out, err := r.run(ctx, kind, "ls", "--filter", "label="+ManagedLabel, "--format", `{{.Name}}|{{.Label "ezbx.box"}}`)
+		if err != nil {
+			return nil, fmt.Errorf("listing managed %ss: %w", kind, err)
+		}
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			f := strings.SplitN(strings.TrimSpace(line), "|", 2)
+			if len(f) == 2 && f[0] != "" {
+				outList = append(outList, ManagedResource{Kind: kind, Name: f[0], BoxLabel: f[1]})
+			}
+		}
+	}
+	return outList, nil
+}
+
 // found describes a Docker resource looked up by its exact name.
 type found struct {
 	exists, managed bool

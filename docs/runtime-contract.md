@@ -200,7 +200,7 @@ ezbx version --json
   "ok": true,
   "version": "0.8.0",
   "contractVersion": 1,
-  "features": ["account-login", "board-key-file", "board-route", "error-codes-v2", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-files", "readonly-masks", "status-v1"],
+  "features": ["account-login", "board-key-file", "board-route", "box-inspect", "cleanup-plan", "error-codes-v2", "events-jsonl", "gateway-events-jsonl", "gateway-queue", "lifecycle-v1", "net-four-modes", "readonly-files", "readonly-masks", "status-v1"],
   "platform": "windows/amd64"
 }
 ```
@@ -239,3 +239,22 @@ All protections in [threat-model.md](threat-model.md) and [readonly.md](readonly
 - Engine keys stay with the gateway and never enter the box's environment or files.
 - In `airgap` and `off`, the internal Docker network keeps the box away from the LAN, Docker's own addresses and the internet.
 - Several boxes never share a workspace, so one box's `rewind` can't undo another agent's work.
+
+## Scoped cleanup
+
+With the `cleanup-plan` feature, run `ezbx destroy --box NAME --plan --json` to inspect `items`, `scope`, `categories`, `kept`, `busy`, `before`, and a `planId`. Repeat the same scope with `--yes --plan-id ID` instead of `--plan`. Ownership is checked against both `ezbx.managed=true` and `ezbx.box=NAME` labels before any container, network, or volume is removed. A changed removal list, retargeted image ID, or active session blocks unattended cleanup. On completion, `--json` returns `removed`, `kept`, `scope`, `failed`, `before`, and `after`.
+
+- `--home-only` removes only the stopped box's agent home volume (including in-box credentials and sessions).
+- `--builds-only` removes only eligible image tags for this box that no other box or container uses.
+- `--keep-images` leaves images in place during full removal.
+- Image sharing is known only within the selected config and existing Docker containers. No global Docker build cache is pruned.
+
+## Box listing, inspection and updates
+
+With the `box-inspect` feature:
+
+- `ezbx box list [--config FILE] [--json]` lists configured boxes and any Docker-only boxes carrying `ezbx.managed=true` and `ezbx.box=NAME`.
+- `ezbx box inspect [--box NAME] [--config FILE] [--versions] [--json]` returns configuration, lifecycle state, container/network/volume/image ownership metadata, state directory and volume sizes, a read-only Docker build cache summary, and installed harness versions (live `container_probe` when `--versions` is passed on a running box, `verified_image` when the image label matches the bundled hash, or `unknown`).
+- `ezbx build [--box NAME] [--rebuild]` rebuilds images from scratch without layer cache.
+- `ezbx harness update --box NAME [--config FILE] [--rebuild] [--json]` prepares the reviewed bundled pins for the box without restarting it; with `--json`, build output goes to stderr.
+- `ezbx harness updates [ID...] [--offline] [--json]` lists bundled versions without network access when `--offline` is set, or compares npm, PyPI, GitHub and Google Antigravity manifests when online.
