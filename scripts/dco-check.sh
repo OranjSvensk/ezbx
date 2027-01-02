@@ -29,6 +29,10 @@ for c in $commits; do
   # The sign-off lines' emails, lower-cased.
   signed=$(git log -1 --format='%B' "$c" | sed -n 's/^Signed-off-by: .*<\([^>]*\)>[[:space:]]*$/\1/p' | tr '[:upper:]' '[:lower:]')
   if ! printf '%s\n' "$signed" | grep -Fqx -- "$email"; then
+    # Dependabot authors commits with its noreply address but signs off as support@github.com.
+    if [ "$email" = "49699333+dependabot[bot]@users.noreply.github.com" ] && printf '%s\n' "$signed" | grep -Fqx -- "support@github.com"; then
+      continue
+    fi
     echo "MISSING SIGN-OFF: $(git log -1 --format='%h %s' "$c")"
     fail=1
   fi
