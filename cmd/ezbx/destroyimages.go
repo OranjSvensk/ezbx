@@ -8,6 +8,7 @@ import (
 
 	"github.com/OranjSvensk/ezbx/v2/internal/box"
 	"github.com/OranjSvensk/ezbx/v2/internal/config"
+	"github.com/OranjSvensk/ezbx/v2/internal/paths"
 	"github.com/OranjSvensk/ezbx/v2/internal/setup"
 )
 
@@ -42,13 +43,21 @@ func destroyImages(imgs []box.LocalImage, used map[string]bool, own map[string]b
 
 // boxImages lists the image names each box in the config needs.
 func boxImages(cfg *config.Config) map[string][]string {
+	return boxImagesWithDirs(cfg, paths.Dirs{})
+}
+
+func boxImagesWithDirs(cfg *config.Config, dirs paths.Dirs) map[string][]string {
 	out := map[string][]string{}
 	if cfg == nil {
 		return out
 	}
 	for _, n := range cfg.Names() {
 		b, _ := cfg.Get(n)
-		gw, bx, err := imageSpecsForBox(b)
+		stateDir := ""
+		if dirs.State != "" {
+			stateDir = dirs.Box(n)
+		}
+		gw, bx, err := imageSpecsForBoxState(b, stateDir)
 		if err == nil {
 			out[n] = []string{gw.Tag(), bx.Tag()}
 		}
@@ -58,8 +67,12 @@ func boxImages(cfg *config.Config) map[string][]string {
 
 // imageOwners splits boxImages into this box's images and the other boxes'.
 func imageOwners(cfg *config.Config, name string) (own map[string]bool, others map[string]string) {
+	return imageOwnersWithDirs(cfg, paths.Dirs{}, name)
+}
+
+func imageOwnersWithDirs(cfg *config.Config, dirs paths.Dirs, name string) (own map[string]bool, others map[string]string) {
 	own, others = map[string]bool{}, map[string]string{}
-	for n, tags := range boxImages(cfg) {
+	for n, tags := range boxImagesWithDirs(cfg, dirs) {
 		for _, tag := range tags {
 			if n == name {
 				own[tag] = true

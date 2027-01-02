@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
+# The root ezbx CLI has zero third-party Go modules by design.
+# Dependabot covers GitHub Actions, the standalone Wails GUI Go module, and
+# the GUI frontend npm packages.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: gomod
+    directory: /gui
+    schedule:
+      interval: weekly
+    groups:
+      gui-go:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: /gui/frontend
+    schedule:
+      interval: weekly
+    groups:
+      gui-frontend:
+        patterns:
+          - "*"

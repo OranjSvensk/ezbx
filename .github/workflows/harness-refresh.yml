@@ -5,8 +5,14 @@ name: Harness refresh
 
 on:
   schedule:
-    - cron: '23 13 * * 1'
+    - cron: '23 13 * * *'
   workflow_dispatch:
+    inputs:
+      force_security_fast_track:
+        description: Publish as a mandatory security fast-track without waiting for reviewer approval
+        required: false
+        type: boolean
+        default: false
 
 # Reviewing or applying a candidate is a separate maintainer action.
 permissions:
@@ -22,6 +28,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       harnesses: ${{ steps.stage.outputs.harnesses }}
+      security_fast_track: ${{ steps.advisories.outputs.fast_track }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,15 +40,49 @@ jobs:
         run: |
           mkdir -p "${RUNNER_TEMP}/harness-refresh"
           go run ./cmd/ezbx harness updates --json > "${RUNNER_TEMP}/harness-refresh/versions.json"
-      - name: Stage exact npm lock candidates
+      - name: Stage exact harness lock candidates
         id: stage
         run: |
+          python3 scripts/stage-harness-updates-test.py
+          python3 scripts/check-harness-advisories-test.py
           python3 scripts/stage-harness-updates.py --report "${RUNNER_TEMP}/harness-refresh/versions.json"
           go test ./internal/images -run '^TestLockFile$' -update
           git diff --check
           git diff --binary -- harnesses ezbx.lock > "${RUNNER_TEMP}/harness-refresh/review.patch"
           harnesses="$(git diff --name-only -- harnesses | cut -d / -f 2 | sort -u | jq -Rsc 'split("\n") | map(select(length > 0))')"
           echo "harnesses=${harnesses}" >> "${GITHUB_OUTPUT}"
+      - name: Check security advisories for staged candidates
+        id: advisories
+        env:
+          FORCE_FAST_TRACK: ${{ inputs.force_security_fast_track == true && 'true' || 'false' }}
+        run: |
+          python3 scripts/check-harness-advisories.py \
+            --report "${RUNNER_TEMP}/harness-refresh/versions.json" \
+            --out "${RUNNER_TEMP}/harness-refresh/advisories.json"
+          count="$(jq 'length' "${RUNNER_TEMP}/harness-refresh/advisories.json")"
+          if [ "${count}" -gt 0 ] || [ "${FORCE_FAST_TRACK}" = "true" ]; then
+            echo "fast_track=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "fast_track=false" >> "${GITHUB_OUTPUT}"
+          fi
+          {
+            echo "# Harness Refresh Audit Summary"
+            echo ""
+            echo "## Changed files"
+            echo '```text'
+            git diff --stat -- harnesses ezbx.lock || true
+            echo '```'
+            echo ""
+            echo "## Security advisories"
+            echo '```json'
+            cat "${RUNNER_TEMP}/harness-refresh/advisories.json"
+            echo '```'
+            echo ""
+            echo "## Registry report"
+            echo '```json'
+            cat "${RUNNER_TEMP}/harness-refresh/versions.json"
+            echo '```'
+          } > "${RUNNER_TEMP}/harness-refresh/audit-summary.md"
       - name: Validate the candidate build inputs
         run: go test ./...
       - name: Upload registry report and review patch
@@ -77,7 +118,113 @@ jobs:
       - name: Build and test the candidate in disposable Docker
         env:
           PILOT_HARNESS: ${{ matrix.harness }}
+          RUNNER_NAME: ${{ matrix.runner }}
         run: |
           git apply --check "${RUNNER_TEMP}/harness-refresh/review.patch"
           git apply "${RUNNER_TEMP}/harness-refresh/review.patch"
+          if [ "${PILOT_HARNESS}" = "agy" ]; then
+            if [ "${RUNNER_NAME}" = "ubuntu-24.04-arm" ]; then
+              echo "Skipping agy on arm64 (manifest supports amd64 only)"
+              exit 0
+            fi
+            docker build -f docker/box.Dockerfile --build-arg HARNESS_COMMANDS=agy=agy -t ezbx-box:agy-smoke .
+            docker image rm ezbx-box:agy-smoke
+            exit 0
+          fi
           python3 scripts/test-runtime-events.py --harness "${PILOT_HARNESS}"
+
+  # Routine updates wait for required human/agent reviewers on the
+  # harness-pins-publish GitHub Environment before signing or publishing.
+  publish-pins:
+    needs: [candidate, smoke]
+    if: needs.candidate.outputs.harnesses != '' && needs.candidate.outputs.harnesses != '[]' && needs.candidate.outputs.security_fast_track != 'true'
+    environment: harness-pins-publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: harness-refresh-review
+          path: ${{ runner.temp }}/harness-refresh
+      - name: Apply reviewed candidate patch
+        run: |
+          git apply --check "${RUNNER_TEMP}/harness-refresh/review.patch"
+          git apply "${RUNNER_TEMP}/harness-refresh/review.patch"
+      - name: Build harness pins bundle
+        run: |
+          mkdir -p dist
+          go run ./tools/pinsign bundle --root . --allow-staged --out dist/harness-pins.json
+      - name: Sign harness pins bundle
+        env:
+          HARNESS_PINS_SIGNING_KEY: ${{ secrets.HARNESS_PINS_SIGNING_KEY }}
+        run: go run ./tools/pinsign sign --in dist/harness-pins.json --out dist/harness-pins.json.sig
+      - name: Verify signed bundle
+        env:
+          EZBX_PINS_PUBKEY: ${{ vars.HARNESS_PINS_PUBKEY }}
+        run: go run ./tools/pinsign verify --in dist/harness-pins.json --sig dist/harness-pins.json.sig
+      - name: Publish verified harness pins release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          gh release view harness-pins >/dev/null 2>&1 || \
+            gh release create harness-pins --title "Verified Harness Pins" \
+              --notes "Audited, Ed25519-signed harness pin overrides for ezbx harness update --feed."
+          gh release upload harness-pins dist/harness-pins.json dist/harness-pins.json.sig --clobber
+
+  # Mandatory high/critical security fixes bypass manual review once all
+  # automated smoke tests pass, using the separate no-reviewer environment.
+  publish-security-pins:
+    needs: [candidate, smoke]
+    if: needs.candidate.outputs.harnesses != '' && needs.candidate.outputs.harnesses != '[]' && needs.candidate.outputs.security_fast_track == 'true'
+    environment: harness-pins-security-auto
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: harness-refresh-review
+          path: ${{ runner.temp }}/harness-refresh
+      - name: Apply security candidate patch
+        run: |
+          git apply --check "${RUNNER_TEMP}/harness-refresh/review.patch"
+          git apply "${RUNNER_TEMP}/harness-refresh/review.patch"
+      - name: Build mandatory security harness pins bundle
+        run: |
+          mkdir -p dist
+          go run ./tools/pinsign bundle --root . --allow-staged \
+            --advisories "${RUNNER_TEMP}/harness-refresh/advisories.json" \
+            --out dist/harness-pins.json
+      - name: Sign security harness pins bundle
+        env:
+          HARNESS_PINS_SIGNING_KEY: ${{ secrets.HARNESS_PINS_SIGNING_KEY }}
+        run: go run ./tools/pinsign sign --in dist/harness-pins.json --out dist/harness-pins.json.sig
+      - name: Verify signed security bundle
+        env:
+          EZBX_PINS_PUBKEY: ${{ vars.HARNESS_PINS_PUBKEY }}
+        run: go run ./tools/pinsign verify --in dist/harness-pins.json --sig dist/harness-pins.json.sig
+      - name: Publish mandatory security harness pins release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          gh release view harness-pins >/dev/null 2>&1 || \
+            gh release create harness-pins --title "Verified Harness Pins" \
+              --notes "Audited, Ed25519-signed harness pin overrides for ezbx harness update --feed."
+          gh release upload harness-pins dist/harness-pins.json dist/harness-pins.json.sig --clobber

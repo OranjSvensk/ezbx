@@ -29,6 +29,7 @@ import (
 	"github.com/OranjSvensk/ezbx/v2/internal/gateway"
 	"github.com/OranjSvensk/ezbx/v2/internal/harness"
 	"github.com/OranjSvensk/ezbx/v2/internal/paths"
+	"github.com/OranjSvensk/ezbx/v2/internal/pins"
 	"github.com/OranjSvensk/ezbx/v2/internal/setup"
 	"github.com/OranjSvensk/ezbx/v2/providers"
 )
@@ -208,7 +209,14 @@ func makePlan(ctx context.Context, cfg *config.Config, name string, dirs paths.D
 	if err != nil {
 		return box.Plan{}, err
 	}
-	gw, bx, err := imageSpecsForBox(b)
+	mandatory, err := pins.CheckMandatorySecurity(dirs.Config, dirs.Box(name), chosen)
+	if err != nil {
+		return box.Plan{}, fmt.Errorf("verified pins security check: %w", err)
+	}
+	if len(mandatory) > 0 {
+		return box.Plan{}, pins.FormatMandatoryError(name, mandatory)
+	}
+	gw, bx, err := imageSpecsForBoxState(b, dirs.Box(name))
 	if err != nil {
 		return box.Plan{}, err
 	}

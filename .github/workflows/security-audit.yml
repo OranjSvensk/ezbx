@@ -1,0 +1,79 @@
+# Copyright (c) 2026 Ryan Ven
+# SPDX-License-Identifier: Apache-2.0
+
+name: Security audit
+
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "go.mod"
+      - "gui/go.mod"
+      - "gui/frontend/package-lock.json"
+      - "harnesses/**"
+      - ".github/workflows/security-audit.yml"
+  pull_request:
+    paths:
+      - "go.mod"
+      - "gui/go.mod"
+      - "gui/frontend/package-lock.json"
+      - "harnesses/**"
+      - ".github/workflows/security-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  go-vuln:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to exact commits, so a moved tag cannot change what runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Check core Go module vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+      - name: Check GUI Go module vulnerabilities
+        run: go -C gui run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+
+  gui-npm-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: gui/frontend/package-lock.json
+      - name: Audit GUI frontend runtime dependencies
+        run: npm --prefix gui/frontend audit --omit=dev --audit-level=high
+
+  harness-advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test advisory checker
+        run: python3 scripts/check-harness-advisories-test.py
+      - name: Check pinned harnesses against OSV
+        run: python3 scripts/check-harness-advisories.py --out "${RUNNER_TEMP}/advisories.json" --fail-on-high
+      - name: Upload advisory report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: harness-security-advisories
+          path: ${{ runner.temp }}/advisories.json
+          if-no-files-found: ignore
+          retention-days: 14

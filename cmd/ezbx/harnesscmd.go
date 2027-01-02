@@ -14,19 +14,30 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/OranjSvensk/ezbx/v2"
 	"github.com/OranjSvensk/ezbx/v2/harnesses"
 	"github.com/OranjSvensk/ezbx/v2/internal/box"
 	"github.com/OranjSvensk/ezbx/v2/internal/harness"
+	"github.com/OranjSvensk/ezbx/v2/internal/pins"
 	"github.com/OranjSvensk/ezbx/v2/internal/setup"
+)
+
+var (
+	newPinResolver = func() *pins.Resolver { return &pins.Resolver{Client: registryClient()} }
+	newFeedFetcher = func(cacheDir string) *pins.FeedFetcher {
+		return &pins.FeedFetcher{Client: pins.FeedHTTPClient(), CacheDir: cacheDir}
+	}
+	buildForHarnessUpdate = runBuild
 )
 
 const harnessUsage = `Usage:
   ezbx harness list [--box NAME] [--json]   the verified harnesses, and which the box has
-  ezbx harness update --box NAME [--config FILE] [--rebuild] [--json]  build with bundled pins, without restarting
+  ezbx harness update --box NAME [--config FILE] [--feed|--latest|--bundled] [--rebuild] [--json]  build with bundled, verified feed, or latest pins
   ezbx harness updates [ID...] [--offline] [--json]                    compare verified pins with stable releases
   ezbx harness add ID... [--box NAME]        add harnesses to the box in ezbx.toml
   ezbx harness remove ID... [--box NAME]     take harnesses out (at least one stays)
@@ -102,15 +113,159 @@ func runHarness(args []string, stdout, stderr io.Writer) int {
 		fs.SetOutput(stderr)
 		boxFlag := fs.String("box", "", "box to update")
 		configFile := fs.String("config", "", "config file")
+		feed := fs.Bool("feed", false, "fetch and verify the signed harness pins feed before building")
+		latest := fs.Bool("latest", false, "resolve and pin the latest upstream harness versions on the host before building")
+		bundled := fs.Bool("bundled", false, "clear any per-box pin overrides and build with the bundled pins")
 		rebuild := fs.Bool("rebuild", false, "rebuild images from scratch without Docker layer cache")
 		asJSON := fs.Bool("json", false, "print one JSON result; build output goes to stderr")
 		if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 || strings.TrimSpace(*boxFlag) == "" {
-			errMsg := usageError("Usage: ezbx harness update --box NAME [--config FILE] [--rebuild] [--json]")
+			errMsg := usageError("Usage: ezbx harness update --box NAME [--config FILE] [--feed|--latest|--bundled] [--rebuild] [--json]")
 			if *asJSON {
 				return writeResult(stdout, *boxFlag, nil, errMsg)
 			}
 			fmt.Fprintln(stderr, errMsg)
 			return 2
+		}
+		chosenModes := 0
+		for _, on := range []bool{*feed, *latest, *bundled} {
+			if on {
+				chosenModes++
+			}
+		}
+		if chosenModes > 1 {
+			errMsg := usageError("--feed, --latest, and --bundled cannot be used together")
+			if *asJSON {
+				return writeResult(stdout, *boxFlag, nil, errMsg)
+			}
+			fmt.Fprintln(stderr, errMsg)
+			return 2
+		}
+		failUpdate := func(err error) int {
+			if *asJSON {
+				return writeResult(stdout, *boxFlag, nil, err)
+			}
+			return report(stderr, err)
+		}
+		t, err := resolveBox(*configFile, *boxFlag)
+		if err != nil {
+			return failUpdate(err)
+		}
+		b, err := t.needBox()
+		if err != nil {
+			return failUpdate(err)
+		}
+		known, err := verifiedHarnesses()
+		if err != nil {
+			return failUpdate(err)
+		}
+		boxStateDir := t.dirs.Box(t.name)
+		snap, err := pins.Capture(boxStateDir)
+		if err != nil {
+			return failUpdate(err)
+		}
+		buildOut := stdout
+		if *asJSON {
+			buildOut = stderr
+		}
+		mode := ""
+		feedPublishedAt := ""
+		var securityAdvisories map[string]pins.SecurityAdvisory
+		var notes []string
+		switch {
+		case *bundled:
+			mode = "bundled"
+			selected := make([]harness.Manifest, 0, len(b.Harnesses))
+			for _, id := range b.Harnesses {
+				if m, ok := harness.Find(known, id); ok {
+					selected = append(selected, m)
+				}
+			}
+			mandatory, err := pins.CheckBundledAllowed(t.dirs.Config, selected)
+			if err != nil {
+				return failUpdate(err)
+			}
+			if len(mandatory) > 0 {
+				return failUpdate(pins.FormatMandatoryError(t.name, mandatory))
+			}
+			if err := pins.Clear(boxStateDir); err != nil {
+				return failUpdate(err)
+			}
+		case *feed:
+			mode = "feed"
+			selected := make([]harness.Manifest, 0, len(b.Harnesses))
+			for _, id := range b.Harnesses {
+				m, ok := harness.Find(known, id)
+				if !ok {
+					return failUpdate(fmt.Errorf("unknown harness %q", id))
+				}
+				selected = append(selected, m)
+			}
+			fetchCtx, fetchCancel := context.WithTimeout(context.Background(), 60*time.Second)
+			bundle, decoded, err := newFeedFetcher(filepath.Join(t.dirs.Config, "pins")).Fetch(fetchCtx)
+			fetchCancel()
+			if err != nil {
+				return failUpdate(err)
+			}
+			feedPublishedAt = bundle.PublishedAt
+			res := pins.SelectFromFeed(bundle, decoded, selected)
+			for _, o := range res.Outcomes {
+				tag := ""
+				if fe, ok := bundle.Harnesses[o.ID]; ok && fe.Security != nil && fe.Security.Mandatory {
+					if securityAdvisories == nil {
+						securityAdvisories = map[string]pins.SecurityAdvisory{}
+					}
+					securityAdvisories[o.ID] = *fe.Security
+					tag = " [MANDATORY SECURITY]"
+				}
+				line := fmt.Sprintf("  %-10s %-14s -> %-14s (%s, %s)%s", o.ID, o.Bundled, o.Resolved, strings.ReplaceAll(o.Status, "_", " "), o.Source, tag)
+				if o.Note != "" {
+					line += " - " + o.Note
+					notes = append(notes, o.ID+": "+o.Note)
+				}
+				fmt.Fprintln(buildOut, line)
+			}
+			if err := pins.Save(boxStateDir, res.State, res.Files); err != nil {
+				_ = pins.Restore(boxStateDir, snap)
+				return failUpdate(err)
+			}
+		case *latest:
+			mode = "latest"
+			selected := make([]harness.Manifest, 0, len(b.Harnesses))
+			for _, id := range b.Harnesses {
+				m, ok := harness.Find(known, id)
+				if !ok {
+					return failUpdate(fmt.Errorf("unknown harness %q", id))
+				}
+				selected = append(selected, m)
+			}
+			resolveCtx, resolveCancel := context.WithTimeout(context.Background(), 3*time.Minute)
+			res, err := newPinResolver().ResolveLatest(resolveCtx, ezbx.Source, selected)
+			resolveCancel()
+			if err != nil {
+				return failUpdate(err)
+			}
+			for _, o := range res.Outcomes {
+				line := fmt.Sprintf("  %-10s %-14s -> %-14s (%s, %s)", o.ID, o.Bundled, o.Resolved, strings.ReplaceAll(o.Status, "_", " "), o.Source)
+				if o.Note != "" {
+					line += " - " + o.Note
+					notes = append(notes, o.ID+": "+o.Note)
+				}
+				fmt.Fprintln(buildOut, line)
+			}
+			if err := pins.Save(boxStateDir, res.State, res.Files); err != nil {
+				_ = pins.Restore(boxStateDir, snap)
+				return failUpdate(err)
+			}
+		default:
+			bundledVersions := make(map[string]string, len(known))
+			for _, m := range known {
+				bundledVersions[m.ID] = m.Install.Version
+			}
+			if _, pruned, err := pins.PruneStale(boxStateDir, bundledVersions); err != nil {
+				return failUpdate(err)
+			} else if pruned {
+				fmt.Fprintln(buildOut, "Removed per-box pin overrides superseded by the bundled versions.")
+			}
 		}
 		buildArgs := []string{"--box=" + *boxFlag}
 		if *configFile != "" {
@@ -119,45 +274,62 @@ func runHarness(args []string, stdout, stderr io.Writer) int {
 		if *rebuild {
 			buildArgs = append(buildArgs, "--rebuild")
 		}
-		buildOut := stdout
-		if *asJSON {
-			buildOut = stderr
-		}
-		code := runBuild(buildArgs, buildOut, stderr)
-		if *asJSON {
-			if code != 0 {
+		code := buildForHarnessUpdate(buildArgs, buildOut, stderr)
+		if code != 0 {
+			if err := pins.Restore(boxStateDir, snap); err != nil {
+				fmt.Fprintf(stderr, "warning: could not restore previous pins for box %q: %v\n", *boxFlag, err)
+			}
+			if *asJSON {
 				return writeResult(stdout, *boxFlag, nil, fmt.Errorf("failed to prepare harness update for box %q", *boxFlag))
 			}
-			t, err := resolveBox(*configFile, *boxFlag)
-			if err != nil {
-				return writeResult(stdout, *boxFlag, nil, err)
+			return code
+		}
+		st, _ := pins.Load(boxStateDir)
+		activePins := map[string]string{}
+		pinSources := map[string]string{}
+		for _, id := range b.Harnesses {
+			if m, ok := harness.Find(known, id); ok {
+				activePins[id], pinSources[id] = pins.EffectiveVersion(st, m)
 			}
-			b, err := t.needBox()
-			if err != nil {
-				return writeResult(stdout, *boxFlag, nil, err)
-			}
-			known, _ := verifiedHarnesses()
-			pins := map[string]string{}
-			for _, id := range b.Harnesses {
-				if m, ok := harness.Find(known, id); ok {
-					pins[id] = m.Install.Version
-				}
-			}
+		}
+		if *asJSON {
 			restartRequired := false
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			if st, err := statusOf(ctx, &box.Runner{Docker: dockerIn}, t); err == nil && st.State != "stopped" && st.State != "missing" {
+			if stRun, err := statusOf(ctx, &box.Runner{Docker: dockerIn}, t); err == nil && stRun.State != "stopped" && stRun.State != "missing" {
 				restartRequired = true
 			}
-			return writeResult(stdout, *boxFlag, map[string]any{
+			payload := map[string]any{
 				"prepared": true, "rebuild": *rebuild, "harnesses": b.Harnesses,
-				"pins": pins, "restartRequired": restartRequired,
-			}, nil)
+				"pins": activePins, "pinSources": pinSources, "restartRequired": restartRequired,
+			}
+			if mode != "" {
+				payload["mode"] = mode
+			}
+			if feedPublishedAt != "" {
+				payload["feedPublishedAt"] = feedPublishedAt
+			}
+			if len(securityAdvisories) > 0 {
+				payload["securityAdvisories"] = securityAdvisories
+			}
+			if len(notes) > 0 {
+				payload["notes"] = notes
+			}
+			return writeResult(stdout, *boxFlag, payload, nil)
 		}
-		if code == 0 {
-			fmt.Fprintln(stdout, "Prepared the harness pins bundled with this ezbx version. Restart the box with ezbx down and ezbx up when ready.")
+		switch {
+		case *feed:
+			fmt.Fprintln(stdout, "Prepared verified feed harness pins for box", t.name+":")
+		case *latest:
+			fmt.Fprintln(stdout, "Prepared latest host-resolved harness pins for box", t.name+":")
+		default:
+			fmt.Fprintln(stdout, "Prepared harness pins for box", t.name+":")
 		}
-		return code
+		for _, id := range b.Harnesses {
+			fmt.Fprintf(stdout, "  %-10s %-14s (%s)\n", id, activePins[id], pinSources[id])
+		}
+		fmt.Fprintf(stdout, "Restart the box with ezbx down --box %s and ezbx up --box %s when ready.\n", t.name, t.name)
+		return 0
 	}
 	if verb == "updates" {
 		return runHarnessUpdates(args[1:], stdout, stderr, registryClient())

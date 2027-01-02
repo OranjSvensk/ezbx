@@ -90,6 +90,40 @@ class RefreshTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 stage["stable"](value)
 
+    def test_refresh_agy_and_stage_preserves_verified_record(self):
+        valid_sha = "a" * 128
+        valid_url = "https://storage.googleapis.com/antigravity-public/antigravity-cli/2.0.0-1/linux-x64/cli_linux_x64.tar.gz"
+        raw = stage["refresh_agy"]("2.0.0", lambda: {"version": "2.0.0", "url": valid_url, "sha512": valid_sha})
+        parsed = json.loads(raw)
+        self.assertEqual(parsed, {"version": "2.0.0", "url": valid_url, "sha512": valid_sha})
+
+        for bad in (
+            {"version": "1.9.9", "url": valid_url, "sha512": valid_sha},
+            {"version": "2.0.0", "url": "https://evil.example/agy.tar.gz", "sha512": valid_sha},
+            {"version": "2.0.0", "url": valid_url, "sha512": "deadbeef"},
+        ):
+            with self.assertRaises(ValueError):
+                stage["refresh_agy"]("2.0.0", lambda b=bad: b)
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            folder = root / "harnesses/agy"
+            folder.mkdir(parents=True)
+            manifest = folder / "manifest.json"
+            manifest.write_text(json.dumps({
+                "id": "agy",
+                "install": {"package": "antigravity-cli", "type": "binary", "version": "1.6.4", "lockfile": "release.json"},
+                "verified": {"status": "verified", "version": "1.6.4", "reverify": False},
+            }))
+            report = [{"id": "agy", "package": "antigravity-cli", "pinned": "1.6.4", "latest": "2.0.0", "status": "update_available"}]
+            with patch.dict(stage["stage"].__globals__, {"refresh_agy": lambda latest: raw}):
+                self.assertEqual(stage["stage"](root, report), {"agy"})
+            now = json.loads(manifest.read_bytes())
+            self.assertEqual(now["install"]["version"], "2.0.0")
+            self.assertEqual(now["verified"]["version"], "1.6.4")
+            self.assertIs(now["verified"]["reverify"], True)
+            self.assertEqual(json.loads((folder / "release.json").read_bytes()), parsed)
+
 
 if __name__ == "__main__":
     unittest.main()

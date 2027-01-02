@@ -25,6 +25,7 @@ import (
 	"github.com/OranjSvensk/ezbx/v2/internal/harness"
 	"github.com/OranjSvensk/ezbx/v2/internal/images"
 	"github.com/OranjSvensk/ezbx/v2/internal/paths"
+	"github.com/OranjSvensk/ezbx/v2/internal/pins"
 	"github.com/OranjSvensk/ezbx/v2/internal/setup"
 	"github.com/OranjSvensk/ezbx/v2/internal/tools"
 )
@@ -37,15 +38,23 @@ func imageSpecs(chosen, harnessIDs []string) (gw, bx images.Spec, err error) {
 }
 
 func imageSpecsForBox(b *config.Box) (gw, bx images.Spec, err error) {
+	return imageSpecsForBoxState(b, "")
+}
+
+func imageSpecsForBoxState(b *config.Box, boxStateDir string) (gw, bx images.Spec, err error) {
 	if b == nil {
 		return imageSpecs(nil, nil)
 	}
-	return imageSpecsOpts(b.Tools, b.Harnesses, images.BoxOptions{
+	return imageSpecsOptsState(b.Tools, b.Harnesses, images.BoxOptions{
 		HermesDiscord: b.Hermes != nil && b.Hermes.Discord,
-	})
+	}, boxStateDir)
 }
 
 func imageSpecsOpts(chosen, harnessIDs []string, opts images.BoxOptions) (gw, bx images.Spec, err error) {
+	return imageSpecsOptsState(chosen, harnessIDs, opts, "")
+}
+
+func imageSpecsOptsState(chosen, harnessIDs []string, opts images.BoxOptions, boxStateDir string) (gw, bx images.Spec, err error) {
 	all, err := harness.LoadFS(harnesses.FS)
 	if err != nil {
 		return gw, bx, fmt.Errorf("internal error loading harnesses: %w", err)
@@ -74,7 +83,11 @@ func imageSpecsOpts(chosen, harnessIDs []string, opts images.BoxOptions) (gw, bx
 	if gw, err = images.Gateway(ezbx.Source); err != nil {
 		return gw, bx, err
 	}
-	if bx, err = images.BoxWithOptions(ezbx.Source, hs, cat, chosen, opts); err != nil {
+	boxSrc, _, err := pins.OverlayFS(ezbx.Source, boxStateDir)
+	if err != nil {
+		return gw, bx, fmt.Errorf("box image pins: %w", err)
+	}
+	if bx, err = images.BoxWithOptions(boxSrc, hs, cat, chosen, opts); err != nil {
 		return gw, bx, fmt.Errorf("box image: %w", err)
 	}
 	return gw, bx, nil
@@ -121,7 +134,7 @@ func runBuild(args []string, stdout, stderr io.Writer) int {
 	default:
 		return report(stderr, err)
 	}
-	build, current, err := buildSets(cfg, *boxFlag)
+	build, current, err := buildSetsWithDirs(cfg, dirs, *boxFlag)
 	if err != nil {
 		return report(stderr, err)
 	}
@@ -151,7 +164,15 @@ func runBuild(args []string, stdout, stderr io.Writer) int {
 // built, so pruning never removes another box's image. Without a config
 // (cfg nil) the box image gets every verified harness.
 func buildSets(cfg *config.Config, only string) (build, current []images.Spec, err error) {
-	boxes := []config.Box{{}}
+	return buildSetsWithDirs(cfg, paths.Dirs{}, only)
+}
+
+func buildSetsWithDirs(cfg *config.Config, dirs paths.Dirs, only string) (build, current []images.Spec, err error) {
+	type namedBox struct {
+		name string
+		box  config.Box
+	}
+	boxes := []namedBox{{}}
 	if cfg != nil {
 		boxes = nil
 		if only != "" {
@@ -159,16 +180,20 @@ func buildSets(cfg *config.Config, only string) (build, current []images.Spec, e
 			if !ok {
 				return nil, nil, fmt.Errorf("box %q isn't in ezbx.toml (it has %s)", only, strings.Join(cfg.Names(), ", "))
 			}
-			boxes = append(boxes, *b) // first, so build can be cut from the front
+			boxes = append(boxes, namedBox{name: only, box: *b}) // first, so build can be cut from the front
 		}
 		for _, n := range cfg.Names() {
 			b, _ := cfg.Get(n)
-			boxes = append(boxes, *b)
+			boxes = append(boxes, namedBox{name: n, box: *b})
 		}
 	}
 	seen := map[string]bool{}
-	for i, b := range boxes {
-		gw, bx, err := imageSpecsForBox(&b)
+	for i, nb := range boxes {
+		stateDir := ""
+		if nb.name != "" && dirs.State != "" {
+			stateDir = dirs.Box(nb.name)
+		}
+		gw, bx, err := imageSpecsForBoxState(&nb.box, stateDir)
 		if err != nil {
 			return nil, nil, err
 		}

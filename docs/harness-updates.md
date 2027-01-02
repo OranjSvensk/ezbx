@@ -19,19 +19,55 @@ don't use this report to identify what's running inside a box.
 
 ## Automatic checks, reviewed upgrades
 
-The **Harness refresh** GitHub workflow runs weekly and on demand. It always
-keeps its registry report; when it can prepare npm candidates, the artifact
-also has `review.patch`. Candidate jobs pull, build, and smoke-test the changed
-harnesses in disposable Linux Docker on amd64 and arm64. The workflow has read-only repository permissions.
-It does not push changes, release binaries, or replace a local image.
+The **Harness refresh** GitHub workflow runs daily and on demand. It always
+keeps its registry report; when it can prepare npm or Antigravity CLI (`agy`)
+candidates, the artifact also has `review.patch`, `advisories.json`, and
+`audit-summary.md`. Candidate jobs pull, build, and smoke-test the changed
+harnesses in disposable Linux Docker on amd64 and arm64 (`agy` builds on amd64
+only). After the smoke tests pass:
+
+- **Routine updates** pause at the `harness-pins-publish` GitHub Environment so
+  a reviewer can audit the diff before releasing the Ed25519 signing key to
+  publish `harness-pins.json` and `harness-pins.json.sig`.
+- **Mandatory security fixes** (`high` or `critical` OSV advisories resolved by
+  the staged update, or manual `force_security_fast_track`) run in
+  `publish-security-pins` using the separate `harness-pins-security-auto`
+  environment (no required reviewers) so security fixes publish immediately
+  after passing smoke tests. Locally, `ezbx up` blocks starting any box below a
+  cached signed mandatory security floor, and `ezbx harness update --bundled`
+  refuses to downgrade below it.
+
+It does not push repository commits, release CLI binaries, or replace a local
+image.
 
 The npm stage resolves newer stable pins in a fresh directory with lifecycle
 scripts disabled and no user npm config. It preserves runtime pins (such as
 the oh-my-pi Bun runtime), requires exact Linux architecture package pins
 where applicable, and requires HTTPS npm registry URLs and package integrity
-hashes in the resulting lock. The lock must be reviewed even if the workflow
-is green. Hermes updates are reported against the upstream GitHub release tag.
+hashes in the resulting lock. Antigravity CLI (`agy`) pins live in
+`harnesses/agy/release.json` (version, Google Cloud Storage tarball URL, and
+SHA-512), and `stage-harness-updates.py` validates those fields without
+modifying `install.sh`. The lock must be reviewed even if the workflow is
+green. Hermes updates are reported against the upstream GitHub release tag.
 The source commit and wheel hashes need separate review.
+
+To set up the signed pins feed once for a fork or release repository:
+
+```sh
+go run ./tools/pinsign keygen
+```
+
+Embed the printed public key as `DefaultFeedPublicKey` in
+`internal/pins/feed.go` (or pass `EZBX_PINS_PUBKEY` / the `HARNESS_PINS_PUBKEY`
+GitHub variable during testing). In GitHub repository Settings -> Environments:
+
+- Create `harness-pins-publish`, enable **Required reviewers**, and store the
+  private seed as the environment secret `HARNESS_PINS_SIGNING_KEY`.
+- Create `harness-pins-security-auto` with **no Required reviewers** and store
+  the same `HARNESS_PINS_SIGNING_KEY` secret for automated high/critical
+  security fast-tracks.
+
+Never commit the private seed to the repository.
 
 To reproduce in a clean **development checkout** (not a running box):
 
@@ -52,12 +88,28 @@ candidate whose exact install pin does not match its verification record.
 
 ## Prepare a box update
 
-After installing a tested ezbx release, run `ezbx harness update --box NAME`.
-It builds or reuses the images for all the box's selected harnesses with
-that release's embedded pins. It uses the same build as `ezbx build --box NAME`.
-It leaves the workspace, configuration and running containers alone. Use
-`ezbx down --box NAME` and `ezbx up --box NAME` when ready to switch.
-Registry results from `harness updates` never supply executable inputs.
+`ezbx harness update --box NAME` supports three pin modes without replacing
+any embedded install script or manifest:
+
+- **Bundled (default or `--bundled`):** builds or reuses images using the
+  versions embedded in your `ezbx` executable. `--bundled` clears any per-box
+  pin overrides first; the default mode automatically prunes overrides that
+  are older than or equal to the bundled versions.
+- **Verified feed (`--feed`):** downloads the audited, Ed25519-signed
+  `harness-pins.json` bundle from the `harness-pins` GitHub Release (or
+  `EZBX_PINS_FEED_URL`), checks the signature, file SHA-256 digests, and
+  anti-rollback timestamp, stores only allowlisted data files in that box's
+  state folder, and builds. Fails closed when no public key is configured.
+- **Latest on host (`--latest`):** resolves the newest stable upstream
+  versions directly from npm or Google's Antigravity CLI manifest on the host
+  before building. It keeps `--ignore-scripts`, HTTPS registry checks, and
+  integrity hashes, and skips `hermes` (which needs a verified wheel build).
+
+All three modes use the same image build as `ezbx build --box NAME`, leave
+the workspace, configuration, and running containers alone, and roll back the
+box's previous pin overrides if the build fails. Use `ezbx down --box NAME`
+and `ezbx up --box NAME` when ready to switch. Registry results from
+`harness updates` never supply executable inputs.
 
 ## Hermes packaging
 

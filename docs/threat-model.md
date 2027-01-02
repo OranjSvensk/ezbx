@@ -72,7 +72,7 @@ Trusted: you, your inference engine, Docker Desktop and its VM, Windows, and oth
 
 ### What goes into the images
 
-- **Control:** base images pinned by digest; harness versions and their dependency lockfiles pinned in `ezbx.lock` (npm with install scripts off, pip with `--require-hashes --no-deps --only-binary :all:`); `up` refuses images not built from the current inputs; CI actions pinned to commits; release archives with SHA-256 sums.
+- **Control:** base images pinned by digest; harness versions and their dependency lockfiles pinned in `ezbx.lock` (npm with install scripts off, pip with `--require-hashes --no-deps --only-binary :all:`, Antigravity CLI via `release.json` with SHA-512); `up` refuses images not built from the current inputs; CI actions pinned to commits; release archives with SHA-256 sums. Optional per-box pin overrides only overlay allowlisted data files (`package.json`, `package-lock.json`, `release.json`, `requirements.lock`, `requirements-discord.lock`); install scripts and manifests always stay embedded. `ezbx harness update --feed` verifies an Ed25519 signature over the raw bundle before decoding JSON, enforces SHA-256 digests and anti-rollback timestamps, fails closed without a public key, and is gated behind a required-reviewer GitHub Environment (`harness-pins-publish`). `ezbx harness update --latest` opts into unreviewed upstream stable releases resolved on the host while keeping `--ignore-scripts`, HTTPS registry checks, integrity hashes, and root-owned binaries inside the box.
 - **Proven by:** `TestLockFile`, the build checks in [build.md](build.md).
 
 ## What remains (residual risks)

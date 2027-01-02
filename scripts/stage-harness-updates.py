@@ -16,6 +16,9 @@ from urllib.request import HTTPRedirectHandler, build_opener
 STABLE = re.compile(r"[0-9]{1,8}\.[0-9]{1,8}\.[0-9]{1,8}\Z")
 ID = re.compile(r"[a-z][a-z0-9-]*\Z")
 HASH = re.compile(r"sha512-[A-Za-z0-9+/]{86}==\Z")
+AGY_MANIFEST_URL = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json"
+AGY_URL = re.compile(r"https://storage\.googleapis\.com/antigravity-public/antigravity-cli/\S+\.tar\.gz\Z")
+SHA512_HEX = re.compile(r"[0-9a-f]{128}\Z")
 
 
 def stable(value):
@@ -127,6 +130,28 @@ def binary_lock(package, fetch=exact_metadata):
     return lock
 
 
+def fetch_agy_manifest():
+    with build_opener(NoRedirect).open(AGY_MANIFEST_URL, timeout=12) as response:
+        data = response.read(128 * 1024 + 1)
+    if len(data) > 128 * 1024:
+        raise ValueError("oversized agy manifest")
+    return json.loads(data)
+
+
+def refresh_agy(latest, fetch=fetch_agy_manifest):
+    meta = fetch()
+    if meta.get("version") != latest:
+        raise ValueError(f"agy manifest version {meta.get('version')!r} did not match {latest!r}")
+    url = meta.get("url") or meta.get("download_url") or meta.get("downloadUrl") or ""
+    if not isinstance(url, str) or not AGY_URL.fullmatch(url):
+        raise ValueError("agy manifest returned an unexpected download URL")
+    sha512 = str(meta.get("sha512", "")).strip().lower()
+    if not SHA512_HEX.fullmatch(sha512):
+        raise ValueError("agy manifest returned an invalid sha512 checksum")
+    release = {"version": latest, "url": url, "sha512": sha512}
+    return (json.dumps(release, indent=2) + "\n").encode()
+
+
 def refresh_npm(folder, current, latest):
     # Ignore local/project npm configuration. No lifecycle scripts or package
     # execution; only dependency metadata is fetched and locked.
@@ -177,6 +202,20 @@ def stage(root, report):
         current, latest = row["pinned"], row["latest"]
         if stable(latest) <= stable(current):
             raise ValueError("refusing a non-upgrade")
+        if install["type"] == "binary" and harness == "agy":
+            try:
+                release_bytes = refresh_agy(latest)
+            except (KeyError, ValueError, OSError) as exc:
+                blocked[harness] = str(exc)
+                print(f"{harness}: could not stage {latest}; pin kept ({exc})")
+                continue
+            install["version"] = latest
+            manifest["verified"]["reverify"] = True
+            (folder / "release.json").write_bytes(release_bytes)
+            source.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+            changed.add(harness)
+            print(f"{harness}: staged {current} -> {latest}; verification required")
+            continue
         if install["type"] != "npm":
             # Hermes can only move once a suitable upstream wheel and a checked,
             # two-architecture hash lock exist. Never use a mutable source URL.

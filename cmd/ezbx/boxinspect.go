@@ -24,6 +24,7 @@ import (
 	"github.com/OranjSvensk/ezbx/v2/internal/config"
 	"github.com/OranjSvensk/ezbx/v2/internal/harness"
 	"github.com/OranjSvensk/ezbx/v2/internal/paths"
+	"github.com/OranjSvensk/ezbx/v2/internal/pins"
 	"github.com/OranjSvensk/ezbx/v2/internal/snapshot"
 )
 
@@ -113,6 +114,8 @@ type inspectedHarness struct {
 	Name                string `json:"name"`
 	Package             string `json:"package"`
 	BundledVersion      string `json:"bundledVersion"`
+	ActiveVersion       string `json:"activeVersion,omitempty"`
+	PinSource           string `json:"pinSource,omitempty"`
 	InstalledVersion    string `json:"installedVersion"`
 	VersionSource       string `json:"versionSource"`
 	ImageMatchesBundled bool   `json:"imageMatchesBundled"`
@@ -533,8 +536,8 @@ func inspectBox(ctx context.Context, r *box.Runner, t target, probeVersions bool
 	if err != nil {
 		return boxInspectReport{}, err
 	}
-	own, others := imageOwners(t.cfg, t.name)
-	allByBox := boxImages(t.cfg)
+	own, others := imageOwnersWithDirs(t.cfg, t.dirs, t.name)
+	allByBox := boxImagesWithDirs(t.cfg, t.dirs)
 	inspectedImgs := make([]inspectedImage, 0, len(imgs))
 	boxImageInputs := map[string]string{}
 	for _, img := range imgs {
@@ -580,6 +583,7 @@ func inspectBox(ctx context.Context, r *box.Runner, t target, probeVersions bool
 	wantBox, hasWantBox := want["box"]
 	expectedMatched := hasWantBox && boxImageInputs[wantBox.Tag] == wantBox.Inputs
 	allManifests, _ := harness.LoadFS(harnesses.FS)
+	pinState, _ := pins.Load(t.dirs.Box(t.name))
 	for _, id := range rep.Harnesses {
 		m, ok := harness.Find(allManifests, id)
 		h := inspectedHarness{ID: id, VersionSource: "unknown"}
@@ -587,6 +591,7 @@ func inspectBox(ctx context.Context, r *box.Runner, t target, probeVersions bool
 			h.Name = m.Name
 			h.Package = m.Install.Package
 			h.BundledVersion = m.Install.Version
+			h.ActiveVersion, h.PinSource = pins.EffectiveVersion(pinState, m)
 		}
 		if probeVersions && boxRunning && ok && m.Binary != "" {
 			if probed := probeHarnessVersion(ctx, r, n.Box, m.Binary); probed != "" {
@@ -595,10 +600,10 @@ func inspectBox(ctx context.Context, r *box.Runner, t target, probeVersions bool
 				h.ImageMatchesBundled = probed == h.BundledVersion
 			}
 		}
-		if h.InstalledVersion == "" && expectedMatched && h.BundledVersion != "" {
-			h.InstalledVersion = h.BundledVersion
+		if h.InstalledVersion == "" && expectedMatched && h.ActiveVersion != "" {
+			h.InstalledVersion = h.ActiveVersion
 			h.VersionSource = "verified_image"
-			h.ImageMatchesBundled = true
+			h.ImageMatchesBundled = h.InstalledVersion == h.BundledVersion
 		}
 		rep.InstalledHarnesses = append(rep.InstalledHarnesses, h)
 	}

@@ -24,6 +24,8 @@ type = "binary"
 package = "antigravity-cli"
 version = "1.6.4"
 verified = "verified"
+lockfile = "harnesses/agy/release.json"
+lockfile_sha256 = "79cd5802471c9c5ed4f99fe7a4a625df3b252a9430e5358fd9eec754a86c67fe"
 tools = []
 
 [harnesses.claude]

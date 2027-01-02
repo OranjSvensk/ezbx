@@ -57,7 +57,7 @@ func runAdminShell(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return report(stderr, err)
 	}
-	_, bx, err := imageSpecsForBox(b)
+	_, bx, err := imageSpecsForBoxState(b, t.dirs.Box(t.name))
 	if err != nil {
 		return report(stderr, err)
 	}
@@ -444,7 +444,7 @@ func runDestroy(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return refuse(err)
 	}
-	own, others := imageOwners(t.cfg, t.name)
+	own, others := imageOwnersWithDirs(t.cfg, t.dirs, t.name)
 	removeImgs, keptImages := destroyImages(imgs, usedByOthers, own, others, *allImages)
 	if *keep || *homeOnly || *containersOnly {
 		reason := "kept by --keep-images"
@@ -1019,7 +1019,7 @@ func runReset(args []string, stdout, stderr io.Writer) int {
 			return report(stderr, fmt.Errorf("no backup %q with the agent's home; ezbx reset --list shows them", *restore))
 		}
 	}
-	gw, bx, err := imageSpecsForBox(b)
+	gw, bx, err := imageSpecsForBoxState(b, t.dirs.Box(t.name))
 	if err != nil {
 		return report(stderr, err)
 	}

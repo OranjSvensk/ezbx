@@ -30,5 +30,7 @@ jobs:
         run: go test ./...
       - name: Test harness lock staging
         run: python3 scripts/stage-harness-updates-test.py
+      - name: Test harness advisory checker
+        run: python3 scripts/check-harness-advisories-test.py
       - name: Test with the race detector
         run: go test -race ./...
